@@ -7,6 +7,11 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Fixed
+
+- Publishing a release waits for the draft it has just created to appear in GitHub's
+  release listing, instead of failing when the listing lags by a few seconds.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

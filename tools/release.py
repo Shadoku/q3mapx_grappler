@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_PATTERN = r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
@@ -126,6 +127,20 @@ def find_release(repo, tag):
         page += 1
 
 
+def wait_for_draft(repo, tag, attempts=8, delay=5):
+    # The release listing can lag a few seconds behind a draft that was just
+    # created or edited; a published release under the tag is never a draft.
+    for attempt in range(attempts):
+        release = find_release(repo, tag)
+        if release:
+            if not release['draft']:
+                break
+            return release
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    raise ValueError('Expected an unpublished draft before uploading')
+
+
 def source_revision(revision=None):
     head = command('git', 'rev-parse', 'HEAD')
     if revision is None:
@@ -239,9 +254,7 @@ def publish(directory, version, repo, prerelease=False, revision=None):
             api(f'repos/{repo}/releases/assets/{asset["id"]}', '-X', 'DELETE')
     else:
         command('gh', 'release', 'create', tag, '--verify-tag', '--target', sha, '--draft', *common)
-    release = find_release(repo, tag)
-    if not release or not release['draft']:
-        raise ValueError('Expected an unpublished draft before uploading')
+    release = wait_for_draft(repo, tag)
     release_id = release['id']
     for path in sorted(directory.iterdir()):
         command('gh', 'release', 'upload', tag, path, '--repo', repo)

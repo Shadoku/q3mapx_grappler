@@ -168,6 +168,26 @@ class ReleaseTests(unittest.TestCase):
                 patch.object(release, 'api', side_effect=[{'object': {}}, {'sha': 'a' * 40}]):
             self.assertEqual(release.remote_state('owner/repo', 'v0.4.0', 'a' * 40)[0], draft)
 
+    def test_a_new_draft_is_waited_for(self):
+        # GitHub's release listing can lag behind a draft that was just created.
+        draft = {'id': 7, 'tag_name': 'v0.4.0', 'draft': True, 'assets': []}
+        with patch.object(release, 'find_release', side_effect=[None, None, draft]) as lookup, \
+                patch.object(release.time, 'sleep') as sleep:
+            self.assertEqual(release.wait_for_draft('owner/repo', 'v0.4.0'), draft)
+        self.assertEqual(lookup.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_a_draft_that_never_appears_fails(self):
+        with patch.object(release, 'find_release', return_value=None), \
+                patch.object(release.time, 'sleep'), self.assertRaises(ValueError):
+            release.wait_for_draft('owner/repo', 'v0.4.0')
+
+    def test_a_published_release_is_not_taken_for_a_draft(self):
+        with patch.object(release, 'find_release', return_value={'id': 7, 'draft': False}), \
+                patch.object(release.time, 'sleep') as sleep, self.assertRaises(ValueError):
+            release.wait_for_draft('owner/repo', 'v0.4.0')
+        sleep.assert_not_called()
+
     def test_draft_lookup_uses_paginated_listing(self):
         draft = {'id': 42, 'tag_name': 'v0.4.0', 'draft': True}
         with patch.object(release, 'api', side_effect=[[{'tag_name': 'v0.3.0'}] * 100, [draft]]) as api:
