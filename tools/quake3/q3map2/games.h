@@ -113,6 +113,7 @@ struct game_t
 	const char* title = "";
 	std::vector<const char*> aliases{};
 	bool supportsMinimap = true;
+	bool compileStamp = false;                          /* write _compiled_from and _compiled_with to worldspawn */
 };
 
 extern const std::vector<game_t> g_games;

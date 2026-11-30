@@ -1936,6 +1936,8 @@ void                        PrintEntity( const entity_t *ent );
 entity_t                    *FindTargetEntity( const char *target );
 void                        GetEntityShadowFlags( const entity_t *ent, const entity_t *ent2, int *castShadows, int *recvShadows );
 void                        InjectCommandLine( const char *stage, const std::vector<const char *>& args );
+void                        SetCompileStampOptions( int argc, char **argv );
+void                        StampCompile( bool readMap, bool replace );
 
 
 
@@ -1981,6 +1983,7 @@ inline int patchSubdivisions = 8;                       /* ydnar: -patchmeta sub
 /* commandline arguments */
 inline bool verboseEntities;
 inline bool useCustomInfoParms;
+inline CopiedString g_mapSourceSha256;            /* SHA-256 of the last .map read whole by LoadMapFile() */
 inline bool leaktest;
 inline bool nodetail;
 inline bool nosubdivide;

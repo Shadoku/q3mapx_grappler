@@ -2961,7 +2961,10 @@ int LightMain( Args& args ) try {
 	if (probes) probes->prepare();
 
 	/* inject command line parameters */
-	if (!probes) InjectCommandLine( "-light", argsToInject );
+	if (!probes) {
+		InjectCommandLine( "-light", argsToInject );
+		StampCompile( false, false );
+	}
 
 	/* load map file */
 	if ( !probes && !entities[ 0 ].boolForKey( "_keepLights" ) ) {

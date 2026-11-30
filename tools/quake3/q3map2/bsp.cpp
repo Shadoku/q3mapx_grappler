@@ -581,6 +581,8 @@ static void OnlyEnts( const char *filename ){
 	const CopiedString save_version( entities[ 0 ].valueForKey( "_q3map2_version" ) );
 	const CopiedString save_gridsize( entities[ 0 ].valueForKey( "gridsize" ) );
 	const CopiedString save_paint( entities[0].valueForKey( q3mapx::authoring::paintBindingKey ) );
+	const bool stamped = std::ranges::any_of( entities[0].epairs, []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_compiled_with" ); } );
+	const CopiedString save_stamp( entities[0].valueForKey( "_compiled_with" ) );
 
 	entities.clear();
 
@@ -598,6 +600,11 @@ static void OnlyEnts( const char *filename ){
 	if ( !save_gridsize.empty() ) {
 		entities[0].setKeyValue( "gridsize", save_gridsize.c_str() );
 	}
+
+	// The stages before keep their record; this one adds the hash of the .map it read.
+	entities[0].epairs.remove_if( []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_compiled_with" ); } );
+	if ( stamped ) entities[0].setKeyValue( "_compiled_with", save_stamp.c_str() );
+	StampCompile( true, false );
 
 	// Entity-only compiles retain the existing geometry and its paint binding.
 	entities[0].epairs.remove_if( []( const epair_t& ep ){ return striEqual( ep.key.c_str(), q3mapx::authoring::paintBindingKey ); } );
@@ -915,6 +922,7 @@ int BSPMain( Args& args ){
 
 	/* div0: inject command line parameters */
 	InjectCommandLine( "-bsp", argsToInject );
+	StampCompile( true, true );
 
 	/* ydnar: decal setup */
 	ProcessDecals();

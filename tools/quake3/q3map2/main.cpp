@@ -65,6 +65,7 @@ int main( int argc, char **argv ){
 	int r;
 	const char* profilePath = nullptr;
 	Args args( argc, argv );
+	SetCompileStampOptions( argc, argv );
 	if ( args.takeArg( "-inspect" ) ) return InspectBSPMain(args);
 	if ( args.takeArg( "-games", "--games" ) ) return PrintGameCatalog();
 	if ( args.takeArg("--version", "-version") ) {

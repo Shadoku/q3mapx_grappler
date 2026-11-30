@@ -133,6 +133,7 @@ native validation of 242 installed-map entries without distributing game assets.
 - [Architecture and decisions](docs/ARCHITECTURE.md)
 - [Development and validation](docs/DEVELOPMENT.md)
 - [Game profiles, format coverage and native-map evidence](docs/GAME-COVERAGE.md)
+- [The grapple game profile and the compile stamp](docs/GRAPPLE-PROFILE.md)
 - [Asset-independent BSP inspection](docs/BSP-INSPECTION.md)
 - [BSP geometry, regional costs and visibility evidence](docs/BSP-EVIDENCE.md)
 - [Baked lighting observations and source-recovery limits](docs/LIGHTING-EVIDENCE.md)

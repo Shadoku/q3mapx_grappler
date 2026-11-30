@@ -33,6 +33,9 @@ extern int scriptline;
 /// \return true on success
 /// File scripts have per-document depth/file/byte budgets; see docs/MAP-INPUT.md.
 bool LoadScriptFile( const char *filename, int index = 0, bool verbose = true );
+/// The bytes of the file \c LoadScriptFile() opened, as read from disk. Call it before parsing:
+/// the file is closed when parsing reaches its end.
+const MemBuffer& LoadedScriptBuffer();
 /// Parse data without expanding file include directives (used for BSP entities).
 void ParseFromMemory( const char *buffer, size_t size );
 

@@ -128,6 +128,11 @@ bool LoadScriptFile( const char *filename, int index /* = 0 */, bool verbose /* 
 	return AddScriptToStack( filename, index, verbose );
 }
 
+const MemBuffer& LoadedScriptBuffer(){
+	static const MemBuffer empty;
+	return scriptstack.empty() ? empty : scriptstack.front().buffer;
+}
+
 /*
    ==============
    ParseFromMemory

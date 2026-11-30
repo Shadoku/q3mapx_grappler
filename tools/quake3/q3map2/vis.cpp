@@ -917,6 +917,7 @@ int VisMain( Args& args ){
 
 	/* inject command line parameters */
 	InjectCommandLine( "-vis", argsToInject );
+	StampCompile( false, false );
 	UnparseEntities();
 
 	if ( mergevis ) {

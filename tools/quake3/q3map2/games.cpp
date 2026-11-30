@@ -209,6 +209,24 @@ struct game_quake3 : game_default
 	}
 };
 
+/* the grapple game: Quake III's format and defaults, its own base folder, the nograpple
+   surfaceparm without -custinfoparms, deluxe maps by default and the compile stamp */
+struct game_grapple : game_quake3
+{
+	static const int Q_SURF_NOGRAPPLE           = 0x100000;    /* the grapple's rope does not attach */
+
+	game_grapple(){
+		arg = "grapple";
+		title = "Grappler";
+		aliases.clear();
+		gamePath = "base";
+		deluxeMap = true;
+		compileStamp = true;
+		surfaceParms.push_back(
+		{ "nograpple",      0,                          0,                          Q_SURF_NOGRAPPLE,           0,                          0,                          0 } );
+	}
+};
+
 struct game_quakelive : game_default
 {
 	// Additional surface flags for Quake Live
@@ -1016,6 +1034,7 @@ struct game_q3early : game_quake3 {
 };
 
 const std::vector<game_t> g_games = { game_quake3(),
+                                      game_grapple(),
                                       game_quakelive(),
                                       game_nexuiz(),
                                       game_xonotic(),

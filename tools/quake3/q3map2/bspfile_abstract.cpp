@@ -489,6 +489,52 @@ void InjectCommandLine( const char *stage, const std::vector<const char *>& args
 }
 
 /*
+   the compile stamp (docs/GRAPPLE-PROFILE.md), for game profiles that ask for it:
+   _compiled_from, the SHA-256 of the .map the BSP stage read, and _compiled_with,
+   each stage's options joined by " | "
+ */
+
+static std::string g_compileStampOptions;
+
+/* the command line without the program, the map path and the options that choose
+   the game, its paths, the workers and the console feedback */
+void SetCompileStampOptions( int argc, char **argv ){
+	g_compileStampOptions.clear();
+	for ( int i = 1; i < argc - 1; ++i ) {
+		const char *arg = argv[i];
+		if ( striEqual( arg, "-v" ) )
+			continue;
+		if ( striEqual( arg, "-game" ) || striEqual( arg, "-threads" ) || striEqual( arg, "-connect" )
+		  || striEqualPrefix( arg, "-fs_" ) ) {
+			++i; /* and its value */
+			continue;
+		}
+		if ( !g_compileStampOptions.empty() )
+			g_compileStampOptions += ' ';
+		/* the entity lump cannot hold quotes or control characters */
+		for ( ; !strEmpty( arg ); ++arg )
+			if ( *arg != '"' && (unsigned char) *arg >= ' ' )
+				g_compileStampOptions += *arg;
+	}
+}
+
+/*
+ * must be called before UnparseEntities
+ * readMap: this stage read the .map whole (g_mapSourceSha256)
+ * replace: start _compiled_with afresh instead of appending to it
+ */
+void StampCompile( bool readMap, bool replace ){
+	if ( !g_game->compileStamp )
+		return;
+	entity_t& world = entities[0];
+	if ( readMap )
+		world.setKeyValue( "_compiled_from", g_mapSourceSha256.c_str() );
+	const bool present = std::ranges::any_of( world.epairs, []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_compiled_with" ); } );
+	std::string with = ( present && !replace ) ? std::string( world.valueForKey( "_compiled_with" ) ) + " | " : std::string();
+	world.setKeyValue( "_compiled_with", ( with + g_compileStampOptions ).c_str() );
+}
+
+/*
    UnparseEntities()
    generates the entdata string from all the entities.
    this allows the utilities to add or remove key/value

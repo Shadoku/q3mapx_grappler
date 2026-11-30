@@ -30,6 +30,7 @@
 
 /* dependencies */
 #include "q3map2.h"
+#include <glib.h>
 #include "map_input.h"
 #include "authoring/patch_paint.h"
 #include "brush_texture.h"
@@ -1737,6 +1738,14 @@ void LoadMapFile( const char *filename, bool onlyLights, bool noCollapseGroups )
 	/* load the map file */
 	if( !LoadScriptFile( filename, -1 ) )
 		Error( "" );
+
+	/* the hash of the file's bytes as read, for the compile stamp */
+	if ( !onlyLights ) {
+		const MemBuffer& bytes = LoadedScriptBuffer();
+		gchar* hash = g_compute_checksum_for_data( G_CHECKSUM_SHA256, static_cast<const guchar*>( bytes.data() ), bytes.size() );
+		g_mapSourceSha256 = hash;
+		g_free( hash );
+	}
 
 	/* setup */
 	if ( onlyLights ) {

@@ -7,6 +7,13 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Added
+
+- [`grapple` game profile](docs/GRAPPLE-PROFILE.md): Quake III's format with the
+  `base` folder, a built-in `nograpple` surfaceparm and deluxe maps by default.
+  It stamps worldspawn with the source `.map`'s SHA-256 (`_compiled_from`) and
+  each stage's options (`_compiled_with`).
+
 ## [0.4.0] - 2026-10-07
 
 First public GitHub release. Includes the compiler and native Qt workbench;

@@ -327,6 +327,11 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-options)
     set_tests_properties(cli_options PROPERTIES TIMEOUT 90)
+    add_test(NAME grapple_profile COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/grapple_profile.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/grapple-profile)
+    set_tests_properties(grapple_profile PROPERTIES TIMEOUT 180)
     add_test(NAME cli_numbers COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_numbers.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-numbers)

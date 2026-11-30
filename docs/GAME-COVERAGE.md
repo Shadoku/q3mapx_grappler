@@ -39,7 +39,9 @@ All nineteen writable profiles pass generated BSP/VIS/LIGHT, MAP recovery,
 recompilation and CPU minimap pipelines on Windows release, Linux release and
 Linux ASan/UBSan. [Windows records](validation/game-profiles-win-x64.json) identify
 the compiler and each native signature. These are small distributable geometry
-fixtures, not retail-game runtime tests.
+fixtures, not retail-game runtime tests. The later twentieth writable profile,
+[`grapple`](GRAPPLE-PROFILE.md), runs in the same matrix; it has been checked on
+Linux release only, and the Windows records predate it.
 
 | fnTech3 title or family | Map contract | Initial q3mapx profile/status |
 | --- | --- | --- |
