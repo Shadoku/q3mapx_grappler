@@ -77,9 +77,9 @@ def compile_stage(exe, options, source, directory, label):
 
 
 def comparable(path):
-    """Every lump, with the keys that record arguments and inputs taken out of the entities."""
+    """Every lump, with the keys that record arguments, inputs and page kinds taken out of the entities."""
     bsp = Bsp(path)
-    entities = re.sub(rb'^"(_q3map2_cmdline|_compiled_from|_compiled_with)" "[^"\n]*"\n', b"",
+    entities = re.sub(rb'^"(_q3map2_cmdline|_compiled_from|_compiled_with|_lightmap_pages)" "[^"\n]*"\n', b"",
                       bsp.lump(0), flags=re.M)
     return [entities, *(bsp.lump(n) for n in range(1, 17))]
 
@@ -101,15 +101,15 @@ def main():
         assert grapple[key] == quake3[key], key
 
     # Each stage of the grapple profile gives Quake III's BSP with -fs_basegame base,
-    # -custinfoparms, -samplesize 4 in BSP and LIGHT, and -deluxe, -dirty and -lightmapsize 1024
-    # in LIGHT, apart from the stamp and the recorded command line.
+    # -custinfoparms, -samplesize 4 in BSP and LIGHT, and -deluxe, -dirty, -lightmapsize 1024 and
+    # -sunshare in LIGHT, apart from the stamp and the recorded command line.
     q3_source, gr_source = create(root / "quake3"), create(root / "grapple")
     q3_base = ["-game", "quake3", "-fs_basepath", root / "quake3", "-fs_basegame", "base", "-threads", 2]
     gr_base = ["-game", "grapple", "-fs_basepath", root / "grapple", "-threads", 2]
     stages = (("bsp", ["-meta", "-custinfoparms", "-samplesize", 4], ["-meta"]),
               ("vis", ["-vis", "-fast"], ["-vis", "-fast"]),
               ("light", ["-light", "-fast", "-deluxe", "-dirty", "-samplesize", 4, "-lightmapsize", 1024,
-                         "-custinfoparms"], ["-light", "-fast"]))
+                         "-custinfoparms", "-sunshare"], ["-light", "-fast"]))
     q3_bsp, gr_bsp = q3_source.with_suffix(".bsp"), gr_source.with_suffix(".bsp")
     for label, q3_options, gr_options in stages:
         compile_stage(exe, [*q3_base, *q3_options], q3_source, root / "quake3", label)
@@ -137,12 +137,12 @@ def main():
     compile_stage(exe, [*gr_light, "-nodirty"], gr_source, root / "grapple", "light-nodirty")
     assert pages(gr_bsp).keys() == lit.keys() and pages(gr_bsp) != lit
 
-    # With -samplesize 16 in BSP and -nodirty -samplesize 16 -lightmapsize 128 in LIGHT the profile
-    # gives what it did before these defaults: Quake III with -custinfoparms and -deluxe only.
+    # With -samplesize 16 in BSP and -nodirty -nosunshare -samplesize 16 -lightmapsize 128 in LIGHT the
+    # profile gives what it did before these defaults: Quake III with -custinfoparms and -deluxe only.
     old_stages = (("old-bsp", ["-meta", "-custinfoparms"], ["-meta", "-samplesize", 16]),
                   ("old-vis", ["-vis", "-fast"], ["-vis", "-fast"]),
                   ("old-light", ["-light", "-fast", "-deluxe", "-custinfoparms"],
-                   ["-light", "-fast", "-nodirty", "-samplesize", 16, "-lightmapsize", 128]))
+                   ["-light", "-fast", "-nodirty", "-nosunshare", "-samplesize", 16, "-lightmapsize", 128]))
     for label, q3_options, gr_options in old_stages:
         compile_stage(exe, [*q3_base, *q3_options], q3_source, root / "quake3", label)
         compile_stage(exe, [*gr_base, *gr_options], gr_source, root / "grapple", label)

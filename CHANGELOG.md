@@ -7,6 +7,14 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Added
+
+- [The sun's share page](docs/GRAPPLE-PROFILE.md#the-suns-share-page): LIGHT can
+  write, after each lightmap page and its deluxe page, a page holding how much of
+  each luxel's stored light is the sun's direct light (`-sunshare`, on by default
+  for `grapple`; `-nosunshare` turns it off). Worldspawn's `_lightmap_pages` lists
+  the kinds of page in the order they repeat.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

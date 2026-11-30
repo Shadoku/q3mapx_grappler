@@ -107,6 +107,7 @@ static void CreateSunLight( sun_t& sun ){
 		light.filterRadius = sun.filterRadius / sun.numSamples;
 		light.style = noStyles ? LS_NORMAL : sun.style;
 		light.skyIndex = sun.skyIndex;
+		light.sunShare = !sun.sky;
 
 		/* set the light's position out to infinity */
 		light.origin = direction * ( MAX_WORLD_COORD * 8.0f );    /* MAX_WORLD_COORD * 2.0f */
@@ -243,6 +244,7 @@ static void CreateSkyLights( const skylight_t& skylight, const Vector3& color, f
 	sun.numSamples = 1;
 	sun.skyIndex = skylight.skyIndex;
 	sun.style = noStyles ? LS_NORMAL : style;
+	sun.sky = true;
 
 	/* setup */
 	const int doBot = ( skylight.horizon_min == -90 );
@@ -1912,6 +1914,26 @@ static void WriteBSPFileAfterLight( const char *bspFileName ){
 
 
 /*
+   SetupSunShare()
+   drops the sun's share pages from a map without a sun, and records the kinds of page in
+   worldspawn's _lightmap_pages: for a game with the share by default always, else only with it on
+ */
+
+static void SetupSunShare(){
+	const bool recordPages = sunShare || g_game->sunShare;
+	if ( sunShare && std::ranges::none_of( lights, []( const light_t& light ){ return light.sunShare && light.style == LS_NORMAL; } ) ) {
+		sunShare = false;
+		Sys_Printf( "No sun light: no sun's share pages\n" );
+	}
+	if ( recordPages ) {
+		entities[ 0 ].setKeyValue( "_lightmap_pages", deluxemap ? ( sunShare ? "light deluxe sun" : "light deluxe" )
+		                                                        : ( sunShare ? "light sun" : "light" ) );
+	}
+}
+
+
+
+/*
    LightWorld()
    does what it says...
  */
@@ -1984,6 +2006,7 @@ static void LightWorld( bool fastAllocate, bool bounceStore, q3mapx::LightProbes
 		probes->run(ambientColor,generated);
 		return;
 	}
+	SetupSunShare();
 
 	/* calculate lightgrid */
 	if ( !noGridLighting ) {
@@ -2175,6 +2198,11 @@ int LightMain( Args& args ) try {
 	dirty = g_game->dirtMap;
 	if ( dirty ) {
 		Sys_Printf( " dirtmapping: enabled\n" );
+	}
+
+	sunShare = g_game->sunShare;
+	if ( sunShare ) {
+		Sys_Printf( " sun's share pages: enabled\n" );
 	}
 
 	lightmapGamma = g_game->lightmapGamma;
@@ -2855,6 +2883,14 @@ int LightMain( Args& args ) try {
 		while ( args.takeArg( "-nodirty" ) ) {
 			dirty = false;
 			Sys_Printf( "Dirtmapping disabled\n" );
+		}
+		while ( args.takeArg( "-sunshare" ) ) {
+			sunShare = true;
+			Sys_Printf( "Writing the sun's share page after each lightmap page\n" );
+		}
+		while ( args.takeArg( "-nosunshare" ) ) {
+			sunShare = false;
+			Sys_Printf( "Not writing the sun's share pages\n" );
 		}
 		while ( args.takeArg( "-dirtdebug", "-debugdirt" ) ) {
 			dirtDebug = true;

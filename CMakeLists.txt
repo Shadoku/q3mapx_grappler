@@ -332,6 +332,11 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/grapple-profile)
     set_tests_properties(grapple_profile PROPERTIES TIMEOUT 180)
+    add_test(NAME sun_share COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/sun_share.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/sun-share)
+    set_tests_properties(sun_share PROPERTIES TIMEOUT 180)
     add_test(NAME cli_numbers COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_numbers.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-numbers)

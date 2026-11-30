@@ -452,6 +452,7 @@ struct sun_t
 	float photons, deviance, filterRadius;
 	int numSamples, style;
 	int skyIndex = -1;
+	bool sky = false;                   /* made by CreateSkyLights for q3map_skyLight: not counted in the sun's share */
 };
 
 struct skylight_t
@@ -1206,6 +1207,7 @@ struct light_t
 	float filterRadius;                 /* ydnar: lightmap filter radius in world units, 0 == default */
 
 	int skyIndex = -1;                  /* For sun/skylights. Check if particular sky triangle emits a given light. -1 = always emits */
+	bool sunShare = false;              /* a sun proper (q3map_sun, _sun), not the sky's light: its direct light makes the sun's share page */
 };
 
 
@@ -1268,6 +1270,7 @@ struct outLightmap_t
 	byte                *lightBits;
 	Vector3b            *bspLightBytes;
 	Vector3b            *bspDirBytes;
+	Vector3b            *bspSunBytes;
 };
 
 struct SuperLuxel{
@@ -1329,6 +1332,9 @@ struct rawLightmap_t
 
 	Vector3                 *superDeluxels; /* average light direction */
 	Vector3                 *bspDeluxels;
+	Vector3                 *superSuns;     /* the sun's part of style 0's light, carried as the light is (-sunshare) */
+	Vector3                 *bspSuns;
+	Vector3 solidSun;
 	SuperFloodLight         *superFloodLight;
 	Vector3& getBspLuxel( int lightmapNum, int x, int y ){
 		return bspLuxels[ lightmapNum ][y * w + x];
@@ -1389,6 +1395,15 @@ struct rawLightmap_t
 	}
 	const Vector3& getBspDeluxel( int x, int y ) const {
 		return bspDeluxels[y * w + x];
+	}
+	Vector3& getSuperSun( int x, int y ){
+		return superSuns[y * sw + x];
+	}
+	Vector3& getBspSun( int x, int y ){
+		return bspSuns[y * w + x];
+	}
+	const Vector3& getBspSun( int x, int y ) const {
+		return bspSuns[y * w + x];
 	}
 	SuperFloodLight& getSuperFloodLight( int x, int y ){
 		return superFloodLight[y * sw + x];
@@ -2136,6 +2151,7 @@ inline bool cpmaHack;
 inline bool deluxemap;
 inline bool debugDeluxemap;
 inline int deluxemode;                  /* deluxemap format (0 - modelspace, 1 - tangentspace with renormalization, 2 - tangentspace without renormalization) */
+inline bool sunShare;                   /* write the sun's share page after each lightmap page (and its deluxe page) */
 
 inline bool fast;
 inline bool fastpoint = true;

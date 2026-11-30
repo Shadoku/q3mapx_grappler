@@ -2167,6 +2167,14 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 	/* create a culled light list for this raw lightmap */
 	CreateTraceLightsForBounds( lm->minmax, ( lm->plane == nullptr? nullptr : &lm->plane->normal() ), lm->numLightClusters, lm->lightClusters, LightFlags::Surfaces, &trace );
 
+	/* clear the sun's part of the light (none in a bounce) */
+	if ( sunShare ) {
+		if ( lm->superSuns == nullptr ) {
+			lm->superSuns = safe_malloc( lm->sw * lm->sh * sizeof( *lm->superSuns ) );
+		}
+		memset( lm->superSuns, 0, lm->sw * lm->sh * sizeof( *lm->superSuns ) );
+	}
+
 	/* -----------------------------------------------------------------
 	   fill pass
 	   ----------------------------------------------------------------- */
@@ -2329,6 +2337,7 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 				memset( tmplm.superDeluxels, 0, ldSize );
 			}
 			totalLighted = 0;
+			const bool addSun = sunShare && lightmapNum == 0 && trace.light->sunShare;
 
 			/* determine filter radius */
 			filterRadius = std::max( { 0.f, lm->filterRadius, trace.light->filterRadius } );
@@ -2598,6 +2607,9 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 						else
 						{
 							luxel.value += averageColor / samples;
+							if ( addSun ) {
+								lm->getSuperSun( x, y ) += averageColor / samples;
+							}
 						}
 
 						if ( deluxemap ) {
@@ -2628,6 +2640,9 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 						/* handle normal light */
 						else{
 							luxel.value += lightLuxel.value;
+							if ( addSun ) {
+								lm->getSuperSun( x, y ) += lightLuxel.value;
+							}
 						}
 
 						if ( deluxemap ) {
@@ -2706,6 +2721,9 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 
 					/* apply dirt */
 					luxel.value *= dirt;
+					if ( sunShare && lightmapNum == 0 ) {
+						lm->getSuperSun( x, y ) *= dirt;
+					}
 
 					/* debugging */
 					if ( dirtDebug ) {
@@ -2758,6 +2776,7 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 				/* choose seed amount */
 				averageColor.set( 0 );
 				averageDir.set( 0 );
+				Vector3 averageSun( 0 );
 				samples = 0;
 
 				/* walk 3x3 matrix */
@@ -2785,6 +2804,9 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 						/* add its distinctiveness to our own */
 						averageColor += luxel2.value;
 						samples += luxel2.count;
+						if ( sunShare && lightmapNum == 0 ) {
+							averageSun += lm->getSuperSun( sx, sy );
+						}
 						if ( filterDir ) {
 							averageDir += lm->getSuperDeluxel( sx, sy );
 						}
@@ -2808,6 +2830,9 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 				if ( filterColor ) {
 					luxel.value = averageColor * ( 1.f / samples );
 					luxel.count = 1;
+					if ( sunShare && lightmapNum == 0 ) {
+						lm->getSuperSun( x, y ) = averageSun * ( 1.f / samples );
+					}
 				}
 				if ( filterDir ) {
 					lm->getSuperDeluxel( x, y ) = averageDir * ( 1.f / samples );

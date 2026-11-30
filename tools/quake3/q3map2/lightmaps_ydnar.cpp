@@ -1338,10 +1338,16 @@ static bool CompareBSPLuxels( rawLightmap_t *a, int aNum, rawLightmap_t *b, int 
 		return false;
 	}
 
+	/* the sun's part is compared as the light is */
+	const bool withSun = aNum == 0 && bNum == 0 && a->bspSuns != nullptr && b->bspSuns != nullptr;
+
 	/* compare solid color lightmaps */
 	if ( a->solid[ aNum ] && b->solid[ bNum ] ) {
 		/* compare color */
 		if ( !vector3_equal_epsilon( a->solidColor[ aNum ], b->solidColor[ bNum ], SOLID_EPSILON ) ) {
+			return false;
+		}
+		if ( withSun && !vector3_equal_epsilon( a->solidSun, b->solidSun, SOLID_EPSILON ) ) {
 			return false;
 		}
 
@@ -1375,6 +1381,9 @@ static bool CompareBSPLuxels( rawLightmap_t *a, int aNum, rawLightmap_t *b, int 
 
 			/* 2003-09-27: compare individual luxels */
 			if ( !vector3_equal_epsilon( aLuxel, bLuxel, 3.f ) ) {
+				return false;
+			}
+			if ( withSun && !vector3_equal_epsilon( a->getBspSun( x, y ), b->getBspSun( x, y ), 3.f ) ) {
 				return false;
 			}
 
@@ -1415,6 +1424,9 @@ static bool MergeBSPLuxels( rawLightmap_t *a, int aNum, rawLightmap_t *b, int bN
 		return false;
 	}
 
+	/* the sun's part is merged as the light is */
+	const bool withSun = aNum == 0 && bNum == 0 && a->bspSuns != nullptr && b->bspSuns != nullptr;
+
 	/* compare solid lightmaps */
 	if ( a->solid[ aNum ] && b->solid[ bNum ] ) {
 		/* average */
@@ -1423,6 +1435,9 @@ static bool MergeBSPLuxels( rawLightmap_t *a, int aNum, rawLightmap_t *b, int bN
 		/* copy to both */
 		a->solidColor[ aNum ] = luxel;
 		b->solidColor[ bNum ] = luxel;
+		if ( withSun ) {
+			a->solidSun = b->solidSun = vector3_mid( a->solidSun, b->solidSun );
+		}
 
 		/* return to sender */
 		return true;
@@ -1445,14 +1460,23 @@ static bool MergeBSPLuxels( rawLightmap_t *a, int aNum, rawLightmap_t *b, int bN
 			/* handle occlusion mismatch */
 			if ( aLuxel[ 0 ] < 0 ) {
 				aLuxel = bLuxel;
+				if ( withSun ) {
+					a->getBspSun( x, y ) = b->getBspSun( x, y );
+				}
 			}
 			else if ( bLuxel[ 0 ] < 0 ) {
 				bLuxel = aLuxel;
+				if ( withSun ) {
+					b->getBspSun( x, y ) = a->getBspSun( x, y );
+				}
 			}
 			else
 			{
 				/* average */
 				luxel = vector3_mid( aLuxel, bLuxel );
+				if ( withSun ) {
+					a->getBspSun( x, y ) = b->getBspSun( x, y ) = vector3_mid( a->getBspSun( x, y ), b->getBspSun( x, y ) );
+				}
 
 				/* debugging code */
 				//%	luxel[ 2 ] += 64.0f;
@@ -1764,6 +1788,11 @@ static void SetupOutLightmap( rawLightmap_t *lm, outLightmap_t *olm ){
 		if ( deluxemap ) {
 			numBSPLightmaps++;
 		}
+
+		/* and then with the sun's share */
+		if ( sunShare ) {
+			numBSPLightmaps++;
+		}
 	}
 	else{
 		olm->lightmapNum = LIGHTMAP_BY_VERTEX;
@@ -1785,6 +1814,7 @@ static void SetupOutLightmap( rawLightmap_t *lm, outLightmap_t *olm ){
 	if ( deluxemap ) {
 		olm->bspDirBytes = safe_calloc( olm->customWidth * olm->customHeight * sizeof( *olm->bspDirBytes ) );
 	}
+	olm->bspSunBytes = sunShare ? safe_calloc( olm->customWidth * olm->customHeight * sizeof( *olm->bspSunBytes ) ) : nullptr;
 }
 
 
@@ -2068,11 +2098,23 @@ static void FindOutLightmaps( rawLightmap_t *lm, bool fastAllocate ){
 					color = luxel;
 				}
 
+				/* the light as it would be without the sun's direct light */
+				const bool withSun = lightmapNum == 0 && lm->bspSuns != nullptr;
+				Vector3 noSunColor( 0 );
+				if ( withSun ) {
+					noSunColor = color - ( lm->solid[ lightmapNum ] ? lm->solidSun : lm->getBspSun( x, y ) );
+					for ( i = 0; i < 3; ++i )
+					{
+						value_maximize( noSunColor[ i ], 0.0f );
+					}
+				}
+
 				/* styles are not affected by minlight */
 				if ( lightmapNum == 0 ) {
 					for ( i = 0; i < 3; ++i )
 					{
 						value_maximize( color[ i ], minLight[ i ] );
+						value_maximize( noSunColor[ i ], minLight[ i ] );
 					}
 				}
 
@@ -2086,6 +2128,15 @@ static void FindOutLightmaps( rawLightmap_t *lm, bool fastAllocate ){
 
 				/* store color */
 				olm->bspLightBytes[ oy * olm->customWidth + ox] = ColorToBytes( color, 1, lm->brightness );
+
+				/* store the sun's share of the stored light: 1 - N / L on the stored luminance */
+				if ( withSun ) {
+					const auto luminance = []( const Vector3b& c ){ return 0.299f * c[ 0 ] + 0.587f * c[ 1 ] + 0.114f * c[ 2 ]; };
+					const float stored = luminance( olm->bspLightBytes[ oy * olm->customWidth + ox ] );
+					const float noSun = luminance( ColorToBytes( noSunColor, 1, lm->brightness ) );
+					const float share = stored > 0 ? std::clamp( 1.0f - noSun / stored, 0.0f, 1.0f ) : 0.0f;
+					olm->bspSunBytes[ oy * olm->customWidth + ox ] = Vector3b( byte( std::lround( share * 255.0f ) ) );
+				}
 
 				/* store direction */
 				if ( deluxemap ) {
@@ -2156,12 +2207,16 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	byte *lightBitsNew = nullptr;
 	Vector3b *lightBytesNew = nullptr;
 	Vector3b *dirBytesNew = nullptr;
+	Vector3b *sunBytesNew = nullptr;
 	const size_t size = olm->customWidth * olm->customHeight * sizeof( Vector3b );
 
 	lightBitsNew = safe_malloc( ( olm->customWidth * olm->customHeight + 8 ) / 8 );
 	lightBytesNew = safe_malloc( size );
 	if ( deluxemap ) {
 		dirBytesNew = safe_malloc( size );
+	}
+	if ( olm->bspSunBytes != nullptr ) {
+		sunBytesNew = safe_malloc( size );
 	}
 
 	/*
@@ -2178,6 +2233,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	if ( deluxemap ) {
 		memcpy( dirBytesNew, olm->bspDirBytes, size );
 	}
+	if ( sunBytesNew != nullptr ) {
+		memcpy( sunBytesNew, olm->bspSunBytes, size );
+	}
 
 	for (;; )
 	{
@@ -2191,7 +2249,7 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					continue;
 				}
 				cnt = 0;
-				Vector3 dir_sum( 0 ), light_sum( 0 );
+				Vector3 dir_sum( 0 ), light_sum( 0 ), sun_sum( 0 );
 
 				/* try all four neighbors */
 				ofs = ( ( y + olm->customHeight - 1 ) % olm->customHeight ) * olm->customWidth + x;
@@ -2200,6 +2258,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					light_sum += olm->bspLightBytes[ofs];
 					if ( deluxemap ) {
 						dir_sum += olm->bspDirBytes[ofs];
+					}
+					if ( sunBytesNew != nullptr ) {
+						sun_sum += olm->bspSunBytes[ofs];
 					}
 				}
 
@@ -2210,6 +2271,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					if ( deluxemap ) {
 						dir_sum += olm->bspDirBytes[ofs];
 					}
+					if ( sunBytesNew != nullptr ) {
+						sun_sum += olm->bspSunBytes[ofs];
+					}
 				}
 
 				ofs = y * olm->customWidth + ( x + olm->customWidth - 1 ) % olm->customWidth;
@@ -2218,6 +2282,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					light_sum += olm->bspLightBytes[ofs];
 					if ( deluxemap ) {
 						dir_sum += olm->bspDirBytes[ofs];
+					}
+					if ( sunBytesNew != nullptr ) {
+						sun_sum += olm->bspSunBytes[ofs];
 					}
 				}
 
@@ -2228,6 +2295,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					if ( deluxemap ) {
 						dir_sum += olm->bspDirBytes[ofs];
 					}
+					if ( sunBytesNew != nullptr ) {
+						sun_sum += olm->bspSunBytes[ofs];
+					}
 				}
 
 				if ( cnt ) {
@@ -2237,6 +2307,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					lightBytesNew[ofs] = light_sum * ( 1.0 / cnt );
 					if ( deluxemap ) {
 						dirBytesNew[ofs] = dir_sum * ( 1.0 / cnt );
+					}
+					if ( sunBytesNew != nullptr ) {
+						sunBytesNew[ofs] = sun_sum * ( 1.0 / cnt );
 					}
 				}
 			}
@@ -2251,6 +2324,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 		if ( deluxemap ) {
 			memcpy( olm->bspDirBytes, dirBytesNew, size );
 		}
+		if ( sunBytesNew != nullptr ) {
+			memcpy( olm->bspSunBytes, sunBytesNew, size );
+		}
 	}
 
 	free( lightBitsNew );
@@ -2258,6 +2334,7 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	if ( deluxemap ) {
 		free( dirBytesNew );
 	}
+	free( sunBytesNew );
 }
 
 /*
@@ -2314,6 +2391,11 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 		/* get lightmap */
 		lm = &rawLightmaps[ i ];
 
+		/* allocate bsp storage for the sun's part, which bounces add nothing to */
+		if ( sunShare && lm->superSuns != nullptr && lm->bspSuns == nullptr ) {
+			lm->bspSuns = safe_calloc( lm->w * lm->h * sizeof( *lm->bspSuns ) );
+		}
+
 		/* walk individual lightmaps */
 		for ( lightmapNum = 0; lightmapNum < MAX_LIGHTMAPS; ++lightmapNum )
 		{
@@ -2337,6 +2419,9 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 				memset( lm->radLuxels[ lightmapNum ], 0, size );
 			}
 
+			/* the sun's part goes through the same steps as style 0's light */
+			const bool withSun = lightmapNum == 0 && lm->bspSuns != nullptr;
+
 			/* average supersampled luxels */
 			for ( y = 0; y < lm->h; ++y )
 			{
@@ -2349,6 +2434,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					sample.set( 0 );
 					occludedSample.set( 0 );
 					dirSample.set( 0 );
+					Vector3 sunSample( 0 ), occludedSunSample( 0 );
 					for ( ly = 0; ly < superSample; ++ly )
 					{
 						for ( lx = 0; lx < superSample; ++lx )
@@ -2396,6 +2482,9 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 								if ( cluster > CLUSTER_NORMAL || cluster == CLUSTER_FLOODED ) {
 									sample += luxel.value;
 									samples += luxel.count;
+									if ( withSun ) {
+										sunSample += lm->getSuperSun( sx, sy );
+									}
 								}
 
 								/* handle occluded or unmapped luxels */
@@ -2403,6 +2492,9 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 								{
 									occludedSample += luxel.value;
 									occludedSamples += luxel.count;
+									if ( withSun ) {
+										occludedSunSample += lm->getSuperSun( sx, sy );
+									}
 								}
 
 								/* handle style debugging */
@@ -2418,6 +2510,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					if ( samples <= 0 ) {
 						sample = occludedSample;
 						samples = occludedSamples;
+						sunSample = occludedSunSample;
 					}
 
 					/* get luxels */
@@ -2426,6 +2519,11 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					/* store light direction */
 					if ( deluxemap && lightmapNum == 0 ) {
 						lm->getSuperDeluxel( x, y ) = dirSample;
+					}
+
+					/* store the sun's part back as the light */
+					if ( withSun ) {
+						lm->getSuperSun( x, y ) = samples > 0.01f ? sunSample * ( 1.0f / samples ) : g_vector3_identity;
 					}
 
 					/* store the sample back in super luxels */
@@ -2456,7 +2554,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 
 			/* setup */
 			lm->used = 0;
-			MinMax colorMinmax;
+			MinMax colorMinmax, sunMinmax;
 
 			/* clean up and store into bsp luxels */
 			for ( y = 0; y < lm->h; ++y )
@@ -2471,10 +2569,15 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 						dirSample = lm->getSuperDeluxel( x, y );
 					}
 
+					Vector3 sunSample( 0 );
+
 					/* is this a valid sample? */
 					if ( luxel.count > 0 ) {
 						sample = luxel.value;
 						samples = luxel.count;
+						if ( withSun ) {
+							sunSample = lm->getSuperSun( x, y );
+						}
 						numUsed++;
 						lm->used++;
 
@@ -2511,6 +2614,9 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 								}
 								sample += luxel.value;
 								samples += luxel.count;
+								if ( withSun ) {
+									sunSample += lm->getSuperSun( sx, sy );
+								}
 							}
 						}
 
@@ -2534,6 +2640,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 
 					/* scale the sample */
 					sample *= ( 1.0f / samples );
+					sunSample *= ( 1.0f / samples );
 
 					/* store the sample in the radiosity luxels */
 					if ( bounce > 0 ) {
@@ -2552,10 +2659,16 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					if ( deluxemap && lightmapNum == 0 ) {
 						lm->getBspDeluxel( x, y ) += dirSample;
 					}
+					if ( withSun ) {
+						lm->getBspSun( x, y ) += sunSample;
+					}
 
 					/* add color to bounds for solid checking */
 					if ( samples > 0 ) {
 						colorMinmax.extend( bspLuxel );
+						if ( withSun ) {
+							sunMinmax.extend( lm->getBspSun( x, y ) );
+						}
 					}
 				}
 			}
@@ -2566,14 +2679,20 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 
 			/* nocollapse prevents solid lightmaps */
 			if ( !noCollapse ) {
-				/* check solid color */
+				/* check solid color, and that the sun's part is as solid */
 				sample = colorMinmax.maxs - colorMinmax.mins;
-				if ( ( sample[ 0 ] <= SOLID_EPSILON && sample[ 1 ] <= SOLID_EPSILON && sample[ 2 ] <= SOLID_EPSILON ) ||
+				const bool sunSampled = withSun && sunMinmax.mins[ 0 ] <= sunMinmax.maxs[ 0 ];
+				const Vector3 sunRange = sunSampled ? sunMinmax.maxs - sunMinmax.mins : g_vector3_identity;
+				if ( ( sample[ 0 ] <= SOLID_EPSILON && sample[ 1 ] <= SOLID_EPSILON && sample[ 2 ] <= SOLID_EPSILON &&
+				       sunRange[ 0 ] <= SOLID_EPSILON && sunRange[ 1 ] <= SOLID_EPSILON && sunRange[ 2 ] <= SOLID_EPSILON ) ||
 				     ( lm->w <= 2 && lm->h <= 2 ) ) { /* small lightmaps get forced to solid color */
 					/* set to solid */
 					lm->solidColor[ lightmapNum ] = colorMinmax.mins;
 					lm->solid[ lightmapNum ] = true;
 					numSolidLightmaps++;
+					if ( withSun ) {
+						lm->solidSun = sunSampled ? sunMinmax.mins : g_vector3_identity;
+					}
 				}
 
 				/* if all lightmaps aren't solid, then none of them are solid */
@@ -2595,6 +2714,11 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					Vector3& bspLuxel = lm->getBspLuxel( lightmapNum, 0, y );
 					Vector3& bspLuxel2 = lm->getBspLuxel( lightmapNum, lm->w - 1, y );
 					bspLuxel = bspLuxel2 = vector3_mid( bspLuxel, bspLuxel2 );
+					if ( withSun ) {
+						Vector3& bspSun = lm->getBspSun( 0, y );
+						Vector3& bspSun2 = lm->getBspSun( lm->w - 1, y );
+						bspSun = bspSun2 = vector3_mid( bspSun, bspSun2 );
+					}
 					if ( deluxemap && lightmapNum == 0 ) {
 						Vector3& bspDeluxel = lm->getBspDeluxel( 0, y );
 						Vector3& bspDeluxel2 = lm->getBspDeluxel( lm->w - 1, y );
@@ -2609,6 +2733,11 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					Vector3& bspLuxel2 = lm->getBspLuxel( lightmapNum, x, lm->h - 1 );
 					bspLuxel = vector3_mid( bspLuxel, bspLuxel2 );
 					bspLuxel2 = bspLuxel;
+					if ( withSun ) {
+						Vector3& bspSun = lm->getBspSun( x, 0 );
+						Vector3& bspSun2 = lm->getBspSun( x, lm->h - 1 );
+						bspSun = bspSun2 = vector3_mid( bspSun, bspSun2 );
+					}
 					if ( deluxemap && lightmapNum == 0 ) {
 						Vector3& bspDeluxel = lm->getBspDeluxel( x, 0 );
 						Vector3& bspDeluxel2 = lm->getBspDeluxel( x, lm->h - 1 );
@@ -2848,6 +2977,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 			{
 				free( outLightmaps[ i ].lightBits );
 				free( outLightmaps[ i ].bspLightBytes );
+				free( outLightmaps[ i ].bspSunBytes );
 			}
 			free( outLightmaps );
 			outLightmaps = nullptr;
@@ -2940,6 +3070,12 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					lb = bspLightBytes.data() + ( ( olm->lightmapNum + 1 ) * gameLmSize );
 					memcpy( lb, olm->bspDirBytes, gameLmSize );
 				}
+
+				/* copy the sun's share */
+				if ( sunShare ) {
+					lb = bspLightBytes.data() + ( ( olm->lightmapNum + ( deluxemap ? 2 : 1 ) ) * gameLmSize );
+					memcpy( lb, olm->bspSunBytes, gameLmSize );
+				}
 			}
 
 			/* external lightmap? */
@@ -2966,6 +3102,14 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					if ( debugDeluxemap ) {
 						olm->extLightmapNum++;
 					}
+				}
+
+				/* write the sun's share */
+				if ( sunShare ) {
+					sprintf( filename, "%s/" EXTERNAL_LIGHTMAP, dirname, numExtLightmaps );
+					Sys_FPrintf( SYS_VRB, "\nwriting %s", filename );
+					WriteTGA24( filename, olm->bspSunBytes->data(), olm->customWidth, olm->customHeight, true );
+					numExtLightmaps++;
 				}
 			}
 		}
