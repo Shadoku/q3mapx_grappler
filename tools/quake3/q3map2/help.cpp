@@ -234,6 +234,7 @@ static void HelpLight()
 		{ "-nobouncestore", "Store BSP, lightmap and shader files only once after last bounce" },
 		{ "-nocollapse", "Do not collapse identical lightmaps" },
 		{ "-nodeluxe, -nodeluxemap", "Disable deluxemapping" },
+		{ "-nodirty", "Disable dirtmapping (on by default for the grapple game)" },
 		{ "-nofastpoint", "Disable fast point light calculation" },
 		{ "-nogrid", "Disable grid light calculation (makes all entities fullbright)" },
 		{ "-nolightmapsearch", "Do not optimize lightmap packing for GPU memory usage (as doing so costs fps)" },

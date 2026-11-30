@@ -10,7 +10,9 @@ While the project is below 1.0, minor releases may change experimental interface
 ### Added
 
 - [`grapple` game profile](docs/GRAPPLE-PROFILE.md): Quake III's format with the
-  `base` folder, a built-in `nograpple` surfaceparm and deluxe maps by default.
+  `base` folder, a built-in `nograpple` surfaceparm and, by default, deluxe maps,
+  dirt mapping (`-nodirty` turns it off), a lightmap sample size of 4 and
+  1024-pixel lightmap pages stored beside the map.
   It stamps worldspawn with the source `.map`'s SHA-256 (`_compiled_from`) and
   each stage's options (`_compiled_with`).
 

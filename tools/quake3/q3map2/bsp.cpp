@@ -647,6 +647,7 @@ int BSPMain( Args& args ){
 	texturesRGB       = g_game->texturesRGB;
 	colorsRGB         = g_game->colorsRGB;
 	keepLights        = g_game->keepLights;
+	sampleSize        = g_game->lightmapSampleSize;
 
 	/* process arguments */
 	/* fixme: print more useful usage here */

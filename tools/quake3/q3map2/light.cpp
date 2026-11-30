@@ -2167,6 +2167,16 @@ int LightMain( Args& args ) try {
 	lmCustomSizeW = lmCustomSizeH = g_game->lightmapSize;
 	Sys_Printf( " lightmap size: %d x %d pixels\n", lmCustomSizeW, lmCustomSizeH );
 
+	sampleSize = g_game->lightmapSampleSize;
+	if ( sampleSize != DEFAULT_LIGHTMAP_SAMPLE_SIZE ) {
+		Sys_Printf( " lightmap sample size: %d x %d units\n", sampleSize, sampleSize );
+	}
+
+	dirty = g_game->dirtMap;
+	if ( dirty ) {
+		Sys_Printf( " dirtmapping: enabled\n" );
+	}
+
 	lightmapGamma = g_game->lightmapGamma;
 	Sys_Printf( " lighting gamma: %f\n", lightmapGamma );
 
@@ -2535,8 +2545,10 @@ int LightMain( Args& args ) try {
 		}
 
 		bool extlmhack = false;
+		bool lightmapSizeGiven = false;
 		while ( args.takeArg( "-lightmapsize" )
 		       || ( extlmhack = args.takeArg( "-extlmhacksize" ) ) ) {
+			lightmapSizeGiven = true;
 
 			lmCustomSizeW = lmCustomSizeH = args.takeInt(2, 8192);
 			if( args.nextAvailable() && 0 != atoi( args.next() ) ){ // optional second dimension
@@ -2555,6 +2567,15 @@ int LightMain( Args& args ) try {
 				/* -lightmapsize might just require -external for native external lms, but it has already been used in existing batches alone,
 				so brand new switch here for external lms, referenced by shaders hack/behavior */
 				externalLightmaps = !extlmhack;
+				Sys_Printf( "Storing all lightmaps externally\n" );
+			}
+		}
+		/* the game's default page size, as if given with -lightmapsize */
+		if ( !lightmapSizeGiven && g_game->externalLightmapSize != 0 ) {
+			lmCustomSizeW = lmCustomSizeH = g_game->externalLightmapSize;
+			Sys_Printf( "Default lightmap size set to %d x %d pixels\n", lmCustomSizeW, lmCustomSizeH );
+			if ( lmCustomSizeW != g_game->lightmapSize ) {
+				externalLightmaps = true;
 				Sys_Printf( "Storing all lightmaps externally\n" );
 			}
 		}
@@ -2830,6 +2851,10 @@ int LightMain( Args& args ) try {
 		while ( args.takeArg( "-dirty" ) ) {
 			dirty = true;
 			Sys_Printf( "Dirtmapping enabled\n" );
+		}
+		while ( args.takeArg( "-nodirty" ) ) {
+			dirty = false;
+			Sys_Printf( "Dirtmapping disabled\n" );
 		}
 		while ( args.takeArg( "-dirtdebug", "-debugdirt" ) ) {
 			dirtDebug = true;

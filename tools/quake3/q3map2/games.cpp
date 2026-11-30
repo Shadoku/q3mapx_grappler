@@ -210,7 +210,8 @@ struct game_quake3 : game_default
 };
 
 /* the grapple game: Quake III's format and defaults, its own base folder, the nograpple
-   surfaceparm without -custinfoparms, deluxe maps by default and the compile stamp */
+   surfaceparm without -custinfoparms, deluxe maps, dirt, sample size 4, external 1024 pixel
+   lightmap pages by default and the compile stamp */
 struct game_grapple : game_quake3
 {
 	static const int Q_SURF_NOGRAPPLE           = 0x100000;    /* the grapple's rope does not attach */
@@ -222,6 +223,9 @@ struct game_grapple : game_quake3
 		gamePath = "base";
 		deluxeMap = true;
 		compileStamp = true;
+		lightmapSampleSize = 4;
+		dirtMap = true;
+		externalLightmapSize = 1024;
 		surfaceParms.push_back(
 		{ "nograpple",      0,                          0,                          Q_SURF_NOGRAPPLE,           0,                          0,                          0 } );
 	}
