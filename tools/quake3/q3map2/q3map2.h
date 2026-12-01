@@ -186,6 +186,7 @@ enum class EBrushType
    ------------------------------------------------------------------------------- */
 
 #define EXTERNAL_LIGHTMAP       "lm_%04d.tga"
+#define EXTERNAL_LIGHTMAP_EXR   "lm_%04d.exr"            /* a linear light page (-linearlight) */
 
 #define MAX_LIGHTMAPS           4           /* RBSP */
 #define LIGHTMAP_BY_VERTEX      -3
@@ -1271,6 +1272,7 @@ struct outLightmap_t
 	Vector3b            *bspLightBytes;
 	Vector3b            *bspDirBytes;
 	Vector3b            *bspSunBytes;
+	Vector3             *bspLightFloats;     /* the light page as linear light, 1.0 = 255 (-linearlight) */
 };
 
 struct SuperLuxel{
@@ -1857,6 +1859,8 @@ void                        RadCreateDiffuseLights();
 Vector3b                    ColorToBytes( const Vector3& color, float scale = 1, float lmscale = 1 );
 // Same encoding before byte conversion, for checked diagnostic comparisons.
 Vector3                     ColorToFloat( const Vector3& color, float scale, float lmscale, bool roundSRGB = true );
+// The same colour as linear light (-linearlight): only the scales, over 255, negative held at 0.
+Vector3                     ColorToLinear( const Vector3& color, float scale = 1, float lmscale = 1 );
 void                        SmoothNormals();
 
 void                        MapRawLightmap( int num );
@@ -1942,6 +1946,9 @@ void                        LoadBSPFile( const char *filename );
 void                        LoadBSPFilePartially( const char *filename );
 void                        WriteBSPFile( const char *filename );
 void                        PrintBSPFileSizes();
+// The BSP in memory holds linear light: its worldspawn's _light_format is linear (docs/GRAPPLE-PROFILE.md).
+bool                        BSPLightIsLinear();
+bool                        EntitiesHaveLinearLight( std::string_view entityText );
 
 void                        ParseEPair( std::list<epair_t>& epairs );
 void                        ParseEntities();
@@ -2152,6 +2159,7 @@ inline bool deluxemap;
 inline bool debugDeluxemap;
 inline int deluxemode;                  /* deluxemap format (0 - modelspace, 1 - tangentspace with renormalization, 2 - tangentspace without renormalization) */
 inline bool sunShare;                   /* write the sun's share page after each lightmap page (and its deluxe page) */
+inline bool linearLight;                /* store linear light: OpenEXR light pages beside the map, 16 byte grid points */
 
 inline bool fast;
 inline bool fastpoint = true;
@@ -2372,6 +2380,14 @@ inline std::vector<bspBrushSide_t> bspBrushSides;
 inline std::vector<byte> bspLightBytes;
 
 inline std::vector<bspGridPoint_t> bspGridPoints;
+
+/* the light grid's light as linear light, beside bspGridPoints, for a BSP with _light_format linear */
+struct bspGridLinear_t
+{
+	Vector3 ambient;
+	Vector3 directed;
+};
+inline std::vector<bspGridLinear_t> bspGridLinear;
 
 inline std::vector<byte> bspVisBytes; // MAX_MAP_VISIBILITY
 

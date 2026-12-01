@@ -279,6 +279,33 @@ void WriteBSPFile( const char *filename ){
    dumps info about current file
  */
 
+/*
+   BSPLightIsLinear()
+   the entity data's first entity (worldspawn) has "_light_format" "linear": its light pages are
+   OpenEXR files beside it and its light grid points are 16 bytes (docs/GRAPPLE-PROFILE.md)
+ */
+
+bool BSPLightIsLinear(){
+	return EntitiesHaveLinearLight( std::string_view( bspEntData.data(), strnlen( bspEntData.data(), bspEntData.size() ) ) );
+}
+
+bool EntitiesHaveLinearLight( std::string_view text ){
+	const size_t open = text.find( '{' );
+	if ( open == text.npos ) return false;
+	const std::string_view first = text.substr( open, text.find( '}', open ) - open );
+	constexpr std::string_view key = "\"_light_format\"", value = "\"linear\"";
+	for ( size_t at = first.find( key ); at != first.npos; at = first.find( key, at + 1 ) ) {
+		// a key starts its line; the value follows after spaces
+		if ( at > 0 && first[ at - 1 ] != '\n' && first[ at - 1 ] != '{' && first[ at - 1 ] != ' ' && first[ at - 1 ] != '\t' && first[ at - 1 ] != '\r' ) continue;
+		size_t v = at + key.size();
+		while ( v < first.size() && ( first[ v ] == ' ' || first[ v ] == '\t' ) ) ++v;
+		if ( first.substr( v, value.size() ) == value ) return true;
+	}
+	return false;
+}
+
+
+
 void PrintBSPFileSizes(){
 	/* parse entities first */
 	if ( entities.empty() ) {
@@ -344,6 +371,11 @@ void PrintBSPFileSizes(){
 
 	Sys_Printf( "%9zu lightmaps     %9zu\n",
 	            bspLightBytes.size() / ( g_game->lightmapSize * g_game->lightmapSize * 3 ), bspLightBytes.size() );
+	if ( BSPLightIsLinear() ) { // the BSP's own layout: 16 bytes a point, light pages beside the map
+		Sys_Printf( "%9zu lightgrid     %9zu (linear light: OpenEXR light pages beside the map)\n",
+		            bspGridPoints.size(), bspGridPoints.size() * size_t( 16 ) );
+	}
+	else
 	Sys_Printf( "%9zu lightgrid     %9zu *\n",
 	            bspGridPoints.size(), bspGridPoints.size() * sizeof( bspGridPoints[0] ) );
 	Sys_Printf( "          visibility    %9zu\n",

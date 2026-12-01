@@ -34,6 +34,7 @@
 #include "bspfile_rbsp.h"
 #include "surface_extra.h"
 #include "timer.h"
+#include "exr_write.h"
 
 
 
@@ -105,6 +106,39 @@ static void WriteTGA24( char *filename, byte *data, int width, int height, bool 
 
 
 /*
+   RemoveOtherPage()
+   page num is written in one format: a file of it in the other, from an earlier compile, goes
+ */
+
+static void RemoveOtherPage( const char *dirname, int num, const char *otherFormat ){
+	char filename[ 1024 ];
+	snprintf( filename, sizeof( filename ), "%s/", dirname );
+	snprintf( filename + strlen( filename ), sizeof( filename ) - strlen( filename ), otherFormat, num );
+	if ( FileExists( filename ) ) {
+		remove( filename );
+	}
+}
+
+
+
+/*
+   WriteEXRPage()
+   writes an output lightmap's linear light as maps/<map>/lm_NNNN.exr (-linearlight)
+ */
+
+static void WriteEXRPage( const char *dirname, int num, const outLightmap_t *olm ){
+	char filename[ 1024 ];
+	snprintf( filename, sizeof( filename ), "%s/", dirname );
+	snprintf( filename + strlen( filename ), sizeof( filename ) - strlen( filename ), EXTERNAL_LIGHTMAP_EXR, num );
+	Sys_FPrintf( SYS_VRB, "\nwriting %s", filename );
+	const std::vector<uint8_t> bytes = q3mapx::encodeEXR( olm->bspLightFloats->data(), olm->customWidth, olm->customHeight );
+	SaveFile( filename, bytes.data(), int( bytes.size() ) );
+	RemoveOtherPage( dirname, num, EXTERNAL_LIGHTMAP );
+}
+
+
+
+/*
    ExportLightmaps()
    exports the lightmaps as a list of numbered tga images
  */
@@ -162,6 +196,9 @@ int ExportLightmapsMain( Args& args ){
 	/* load the bsp */
 	Sys_Printf( "Loading %s\n", source );
 	LoadBSPFile( source );
+	if ( BSPLightIsLinear() ) {
+		Error( "%s holds linear light (_light_format linear): its light pages are already OpenEXR files beside it; -export reads 8 bit pages in the BSP", source );
+	}
 
 	/* export the lightmaps */
 	ExportLightmaps();
@@ -196,6 +233,9 @@ int ImportLightmapsMain( Args& args ){
 	/* load the bsp */
 	Sys_Printf( "Loading %s\n", source );
 	LoadBSPFile( source );
+	if ( BSPLightIsLinear() ) {
+		Error( "%s holds linear light (_light_format linear): its light pages are OpenEXR files beside it; -import writes 8 bit pages into the BSP", source );
+	}
 
 	/* note it */
 	Sys_FPrintf( SYS_VRB, "--- ImportLightmaps ---\n" );
@@ -1815,6 +1855,7 @@ static void SetupOutLightmap( rawLightmap_t *lm, outLightmap_t *olm ){
 		olm->bspDirBytes = safe_calloc( olm->customWidth * olm->customHeight * sizeof( *olm->bspDirBytes ) );
 	}
 	olm->bspSunBytes = sunShare ? safe_calloc( olm->customWidth * olm->customHeight * sizeof( *olm->bspSunBytes ) ) : nullptr;
+	olm->bspLightFloats = linearLight ? safe_calloc( olm->customWidth * olm->customHeight * sizeof( *olm->bspLightFloats ) ) : nullptr;
 }
 
 
@@ -2128,9 +2169,21 @@ static void FindOutLightmaps( rawLightmap_t *lm, bool fastAllocate ){
 
 				/* store color */
 				olm->bspLightBytes[ oy * olm->customWidth + ox] = ColorToBytes( color, 1, lm->brightness );
+				if ( linearLight ) {
+					olm->bspLightFloats[ oy * olm->customWidth + ox ] = ColorToLinear( color, 1, lm->brightness );
+				}
+
+				/* linear light: the sun's share is 1 - N / L on the linear luminance */
+				if ( withSun && linearLight ) {
+					const auto luminance = []( const Vector3& c ){ return 0.299f * c[ 0 ] + 0.587f * c[ 1 ] + 0.114f * c[ 2 ]; };
+					const float stored = luminance( olm->bspLightFloats[ oy * olm->customWidth + ox ] );
+					const float noSun = luminance( ColorToLinear( noSunColor, 1, lm->brightness ) );
+					const float share = stored > 0 ? std::clamp( 1.0f - noSun / stored, 0.0f, 1.0f ) : 0.0f;
+					olm->bspSunBytes[ oy * olm->customWidth + ox ] = Vector3b( byte( std::lround( share * 255.0f ) ) );
+				}
 
 				/* store the sun's share of the stored light: 1 - N / L on the stored luminance */
-				if ( withSun ) {
+				else if ( withSun ) {
 					const auto luminance = []( const Vector3b& c ){ return 0.299f * c[ 0 ] + 0.587f * c[ 1 ] + 0.114f * c[ 2 ]; };
 					const float stored = luminance( olm->bspLightBytes[ oy * olm->customWidth + ox ] );
 					const float noSun = luminance( ColorToBytes( noSunColor, 1, lm->brightness ) );
@@ -2208,7 +2261,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	Vector3b *lightBytesNew = nullptr;
 	Vector3b *dirBytesNew = nullptr;
 	Vector3b *sunBytesNew = nullptr;
+	Vector3 *lightFloatsNew = nullptr;
 	const size_t size = olm->customWidth * olm->customHeight * sizeof( Vector3b );
+	const size_t floatSize = olm->customWidth * olm->customHeight * sizeof( Vector3 );
 
 	lightBitsNew = safe_malloc( ( olm->customWidth * olm->customHeight + 8 ) / 8 );
 	lightBytesNew = safe_malloc( size );
@@ -2217,6 +2272,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	}
 	if ( olm->bspSunBytes != nullptr ) {
 		sunBytesNew = safe_malloc( size );
+	}
+	if ( olm->bspLightFloats != nullptr ) {
+		lightFloatsNew = safe_malloc( floatSize );
 	}
 
 	/*
@@ -2236,6 +2294,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 	if ( sunBytesNew != nullptr ) {
 		memcpy( sunBytesNew, olm->bspSunBytes, size );
 	}
+	if ( lightFloatsNew != nullptr ) {
+		memcpy( lightFloatsNew, olm->bspLightFloats, floatSize );
+	}
 
 	for (;; )
 	{
@@ -2249,7 +2310,7 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					continue;
 				}
 				cnt = 0;
-				Vector3 dir_sum( 0 ), light_sum( 0 ), sun_sum( 0 );
+				Vector3 dir_sum( 0 ), light_sum( 0 ), sun_sum( 0 ), float_sum( 0 );
 
 				/* try all four neighbors */
 				ofs = ( ( y + olm->customHeight - 1 ) % olm->customHeight ) * olm->customWidth + x;
@@ -2261,6 +2322,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					}
 					if ( sunBytesNew != nullptr ) {
 						sun_sum += olm->bspSunBytes[ofs];
+					}
+					if ( lightFloatsNew != nullptr ) {
+						float_sum += olm->bspLightFloats[ofs];
 					}
 				}
 
@@ -2274,6 +2338,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					if ( sunBytesNew != nullptr ) {
 						sun_sum += olm->bspSunBytes[ofs];
 					}
+					if ( lightFloatsNew != nullptr ) {
+						float_sum += olm->bspLightFloats[ofs];
+					}
 				}
 
 				ofs = y * olm->customWidth + ( x + olm->customWidth - 1 ) % olm->customWidth;
@@ -2285,6 +2352,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					}
 					if ( sunBytesNew != nullptr ) {
 						sun_sum += olm->bspSunBytes[ofs];
+					}
+					if ( lightFloatsNew != nullptr ) {
+						float_sum += olm->bspLightFloats[ofs];
 					}
 				}
 
@@ -2298,6 +2368,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					if ( sunBytesNew != nullptr ) {
 						sun_sum += olm->bspSunBytes[ofs];
 					}
+					if ( lightFloatsNew != nullptr ) {
+						float_sum += olm->bspLightFloats[ofs];
+					}
 				}
 
 				if ( cnt ) {
@@ -2310,6 +2383,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 					}
 					if ( sunBytesNew != nullptr ) {
 						sunBytesNew[ofs] = sun_sum * ( 1.0 / cnt );
+					}
+					if ( lightFloatsNew != nullptr ) {
+						lightFloatsNew[ofs] = float_sum * ( 1.0f / cnt );
 					}
 				}
 			}
@@ -2327,6 +2403,9 @@ static void FillOutLightmap( outLightmap_t *olm ){
 		if ( sunBytesNew != nullptr ) {
 			memcpy( olm->bspSunBytes, sunBytesNew, size );
 		}
+		if ( lightFloatsNew != nullptr ) {
+			memcpy( olm->bspLightFloats, lightFloatsNew, floatSize );
+		}
 	}
 
 	free( lightBitsNew );
@@ -2335,6 +2414,7 @@ static void FillOutLightmap( outLightmap_t *olm ){
 		free( dirBytesNew );
 	}
 	free( sunBytesNew );
+	free( lightFloatsNew );
 }
 
 /*
@@ -2978,6 +3058,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 				free( outLightmaps[ i ].lightBits );
 				free( outLightmaps[ i ].bspLightBytes );
 				free( outLightmaps[ i ].bspSunBytes );
+				free( outLightmaps[ i ].bspLightFloats );
 			}
 			free( outLightmaps );
 			outLightmaps = nullptr;
@@ -3055,6 +3136,9 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 				for ( x = 0; x < olm->customHeight * olm->customWidth; ++x ){
 					if ( !bit_is_enabled( olm->lightBits, x ) ) { /* not filled */
 						olm->bspLightBytes[x] = { 255, 0, 255 };
+						if ( olm->bspLightFloats != nullptr ) {
+							olm->bspLightFloats[x] = { 1, 0, 1 };
+						}
 					}
 				}
 			}
@@ -3086,10 +3170,16 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 				/* set external lightmap number */
 				olm->extLightmapNum = numExtLightmaps;
 
-				/* write lightmap */
+				/* write lightmap, as linear light an OpenEXR file */
+				if ( linearLight ) {
+					WriteEXRPage( dirname, numExtLightmaps, olm );
+				}
+				else{
 				sprintf( filename, "%s/" EXTERNAL_LIGHTMAP, dirname, numExtLightmaps );
 				Sys_FPrintf( SYS_VRB, "\nwriting %s", filename );
 				WriteTGA24( filename, olm->bspLightBytes->data(), olm->customWidth, olm->customHeight, true );
+				RemoveOtherPage( dirname, numExtLightmaps, EXTERNAL_LIGHTMAP_EXR );
+				}
 				numExtLightmaps++;
 
 				/* write deluxemap */
@@ -3097,6 +3187,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					sprintf( filename, "%s/" EXTERNAL_LIGHTMAP, dirname, numExtLightmaps );
 					Sys_FPrintf( SYS_VRB, "\nwriting %s", filename );
 					WriteTGA24( filename, olm->bspDirBytes->data(), olm->customWidth, olm->customHeight, true );
+					RemoveOtherPage( dirname, numExtLightmaps, EXTERNAL_LIGHTMAP_EXR );
 					numExtLightmaps++;
 
 					if ( debugDeluxemap ) {
@@ -3109,6 +3200,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 					sprintf( filename, "%s/" EXTERNAL_LIGHTMAP, dirname, numExtLightmaps );
 					Sys_FPrintf( SYS_VRB, "\nwriting %s", filename );
 					WriteTGA24( filename, olm->bspSunBytes->data(), olm->customWidth, olm->customHeight, true );
+					RemoveOtherPage( dirname, numExtLightmaps, EXTERNAL_LIGHTMAP_EXR );
 					numExtLightmaps++;
 				}
 			}
@@ -3118,17 +3210,20 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 			Sys_Printf( "\n" );
 		}
 
-		/* delete unused external lightmaps */
+		/* delete unused external lightmaps, 8 bit and linear */
 		for ( i = numExtLightmaps; i; ++i )
 		{
 			/* determine if file exists */
 			sprintf( filename, "%s/" EXTERNAL_LIGHTMAP, dirname, i );
-			if ( !FileExists( filename ) ) {
+			char linearName[ 1024 ];
+			sprintf( linearName, "%s/" EXTERNAL_LIGHTMAP_EXR, dirname, i );
+			if ( !FileExists( filename ) && !FileExists( linearName ) ) {
 				break;
 			}
 
 			/* delete it */
 			remove( filename );
+			remove( linearName );
 		}
 
 		Sys_Printf( "%d.", int( timer.elapsed_sec() ) );
@@ -3297,7 +3392,7 @@ void StoreSurfaceLightmaps( bool fastAllocate, bool storeForReal ){
 						strcpy( lightmapName, "$lightmap" );
 					}
 					else{
-						sprintf( lightmapName, "maps/%s/" EXTERNAL_LIGHTMAP, mapName.c_str(), olm->extLightmapNum );
+						sprintf( lightmapName, linearLight ? "maps/%s/" EXTERNAL_LIGHTMAP_EXR : "maps/%s/" EXTERNAL_LIGHTMAP, mapName.c_str(), olm->extLightmapNum );
 					}
 
 					/* get rgbgen string */

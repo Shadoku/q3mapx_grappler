@@ -710,6 +710,9 @@ int MergeBSPMain( Args& args ){
 	/* load the bsp */
 	Sys_Printf( "Loading %s\n", source );
 	LoadBSPFile( source );
+	if ( BSPLightIsLinear() ) {
+		Error( "%s holds linear light (_light_format linear): -mergebsp merges 8 bit light only", source );
+	}
 	ParseEntities();
 
 	struct
@@ -740,6 +743,9 @@ int MergeBSPMain( Args& args ){
 	/* load the bsp */
 	Sys_Printf( "Loading %s\n", source );
 	LoadBSPFile( source );
+	if ( BSPLightIsLinear() ) {
+		Error( "%s holds linear light (_light_format linear): -mergebsp merges 8 bit light only", source );
+	}
 	ParseEntities();
 
 
@@ -1311,6 +1317,11 @@ int ConvertBSPMain( Args& args, bool decompile ){
 		}
 		LoadBSPFile( source );
 		ParseEntities();
+		/* only the map formats leave the light out */
+		if ( BSPLightIsLinear() && ( convertGame != nullptr || meshExport ) ) {
+			Error( "%s holds linear light (_light_format linear): it converts only to map, map_bp or map_220; "
+			       "BSP formats store 8 bit light grid points and ASE/OBJ name .tga light pages", source );
+		}
 	}
 
 	/* bsp format convert? */

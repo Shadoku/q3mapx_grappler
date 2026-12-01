@@ -51,9 +51,9 @@ def main():
         assert struct.unpack_from("<i", data, 4)[0] == profile["bsp_version"]
         for number in (2, 3, 4, 7, 8, 9, 10, 13, 15, 16):
             assert struct.unpack_from("<i", data, 8 + number * 8 + 4)[0] > 0, (profile["id"], number)
-        # Lightmaps are in the BSP, or beside it in maps/<map>/ (grapple's default).
+        # Lightmaps are in the BSP, or beside it in maps/<map>/ (grapple's default, linear light as .exr).
         assert (struct.unpack_from("<i", data, 8 + 14 * 8 + 4)[0] > 0
-                or any(source.with_suffix("").glob("lm_*.tga"))), profile["id"]
+                or any(source.with_suffix("").glob("lm_*.exr"))), profile["id"]
         output = directory / "recovered.map"
         run(exe, [*base, "-decompile", "-o", output, bsp], directory, "decompile")
         report = json.loads(Path(str(output) + ".recovery.json").read_text())

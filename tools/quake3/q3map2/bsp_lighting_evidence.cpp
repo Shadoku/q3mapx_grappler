@@ -268,6 +268,8 @@ void worker(int) {
 LightingEvidence analyzeBSPLighting(BSPEvidence& evidence,uint64_t workLimit,LightingEvidenceOptions options) {
     LightingEvidence result; result.options=options;
     if (g_game->load!=LoadIBSPFile && g_game->load!=LoadRBSPFile) return result;
+    if (BSPLightIsLinear())
+        throw std::runtime_error("The BSP holds linear light (_light_format linear): lighting evidence reads 8 bit lightmaps in the BSP and 8 bit grid points only");
     if (!options.stride || options.stride>1024 || !options.maxObservations || options.maxObservations>200'000)
         throw std::runtime_error("Invalid lighting evidence sampling limits");
     if (bspDrawSurfaces.size()>200'000 || bspDrawVerts.size()>2'000'000 || bspGridPoints.size()>2'000'000)

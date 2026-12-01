@@ -117,6 +117,7 @@ struct game_t
 	int lightmapSampleSize = 16;                        /* default -samplesize in BSP and LIGHT (DEFAULT_LIGHTMAP_SAMPLE_SIZE) */
 	bool dirtMap = false;                               /* dirtmapping in LIGHT unless -nodirty */
 	bool sunShare = false;                              /* the sun's share pages in LIGHT unless -nosunshare */
+	bool linearLight = false;                           /* linear, high-range light (OpenEXR pages, 16 byte grid points) in LIGHT unless -nolinearlight */
 	int externalLightmapSize = 0;                       /* when not 0, LIGHT without -lightmapsize or -extlmhacksize acts as with -lightmapsize this */
 };
 

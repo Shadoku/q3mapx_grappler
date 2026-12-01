@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 
+import exr
 from fixtures import box, create_fixture
 from integration import Bsp, run
 
@@ -66,8 +67,15 @@ def shader_flags(path):
 
 
 def pages(path):
-    """The external lightmap pages beside a BSP, maps/<map>/lm_NNNN.tga, by name."""
-    return {page.name: page.read_bytes() for page in sorted(path.with_suffix("").glob("lm_*.tga"))}
+    """The external lightmap pages beside a BSP, maps/<map>/lm_NNNN.exr and .tga, by name."""
+    return {page.name: page.read_bytes() for page in sorted(path.with_suffix("").glob("lm_*.*"))}
+
+
+def page_size(name, data):
+    if name.endswith(".exr"):
+        image = exr.read(data)
+        return image["width"], image["height"]
+    return struct.unpack_from("<HH", data, 12)
 
 
 def compile_stage(exe, options, source, directory, label):
@@ -101,15 +109,15 @@ def main():
         assert grapple[key] == quake3[key], key
 
     # Each stage of the grapple profile gives Quake III's BSP with -fs_basegame base,
-    # -custinfoparms, -samplesize 4 in BSP and LIGHT, and -deluxe, -dirty, -lightmapsize 1024 and
-    # -sunshare in LIGHT, apart from the stamp and the recorded command line.
+    # -custinfoparms, -samplesize 4 in BSP and LIGHT, and -deluxe, -dirty, -lightmapsize 1024,
+    # -sunshare and -linearlight in LIGHT, apart from the stamp and the recorded command line.
     q3_source, gr_source = create(root / "quake3"), create(root / "grapple")
     q3_base = ["-game", "quake3", "-fs_basepath", root / "quake3", "-fs_basegame", "base", "-threads", 2]
     gr_base = ["-game", "grapple", "-fs_basepath", root / "grapple", "-threads", 2]
     stages = (("bsp", ["-meta", "-custinfoparms", "-samplesize", 4], ["-meta"]),
               ("vis", ["-vis", "-fast"], ["-vis", "-fast"]),
               ("light", ["-light", "-fast", "-deluxe", "-dirty", "-samplesize", 4, "-lightmapsize", 1024,
-                         "-custinfoparms", "-sunshare"], ["-light", "-fast"]))
+                         "-custinfoparms", "-sunshare", "-linearlight"], ["-light", "-fast"]))
     q3_bsp, gr_bsp = q3_source.with_suffix(".bsp"), gr_source.with_suffix(".bsp")
     for label, q3_options, gr_options in stages:
         compile_stage(exe, [*q3_base, *q3_options], q3_source, root / "quake3", label)
@@ -119,12 +127,14 @@ def main():
         assert not set(worldspawn(q3_bsp)) & {k.decode() for k in STAMP_KEYS}, "stamp outside grapple"
     assert shader_flags(gr_bsp)["textures/q3mapx/nograpple"] == (NOGRAPPLE, 1)
     assert shader_flags(gr_bsp)["textures/q3mapx/stone"] == (0, 1)
-    # The pages are 1024 pixels beside the map, a light page and its direction page; the BSP holds none.
+    # The pages are 1024 pixels beside the map, a linear light page and its direction page; the BSP
+    # holds none.
     lit = pages(gr_bsp)
     assert not Bsp(gr_bsp).lump(14)
     assert len(lit) >= 2 and len(lit) % 2 == 0, sorted(lit)
-    for page in lit.values():
-        assert struct.unpack_from("<HH", page, 12) == (1024, 1024)
+    assert [name[-4:] for name in lit] == [".exr", ".tga"] * (len(lit) // 2), sorted(lit)
+    for name, page in lit.items():
+        assert page_size(name, page) == (1024, 1024)
     # External pages change no shader name and need no map shader script.
     assert not list((root / "grapple/base/scripts").glob("q3map2_*.shader"))
     default_shaders = Bsp(gr_bsp).lump(1)
@@ -137,12 +147,14 @@ def main():
     compile_stage(exe, [*gr_light, "-nodirty"], gr_source, root / "grapple", "light-nodirty")
     assert pages(gr_bsp).keys() == lit.keys() and pages(gr_bsp) != lit
 
-    # With -samplesize 16 in BSP and -nodirty -nosunshare -samplesize 16 -lightmapsize 128 in LIGHT the
-    # profile gives what it did before these defaults: Quake III with -custinfoparms and -deluxe only.
+    # With -samplesize 16 in BSP and -nodirty -nosunshare -nolinearlight -samplesize 16 -lightmapsize 128
+    # in LIGHT the profile gives what it did before these defaults: Quake III with -custinfoparms and
+    # -deluxe only.
     old_stages = (("old-bsp", ["-meta", "-custinfoparms"], ["-meta", "-samplesize", 16]),
                   ("old-vis", ["-vis", "-fast"], ["-vis", "-fast"]),
                   ("old-light", ["-light", "-fast", "-deluxe", "-custinfoparms"],
-                   ["-light", "-fast", "-nodirty", "-nosunshare", "-samplesize", 16, "-lightmapsize", 128]))
+                   ["-light", "-fast", "-nodirty", "-nosunshare", "-nolinearlight", "-samplesize", 16,
+                    "-lightmapsize", 128]))
     for label, q3_options, gr_options in old_stages:
         compile_stage(exe, [*q3_base, *q3_options], q3_source, root / "quake3", label)
         compile_stage(exe, [*gr_base, *gr_options], gr_source, root / "grapple", label)

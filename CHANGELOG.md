@@ -7,6 +7,16 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Added
+
+- [Linear light](docs/GRAPPLE-PROFILE.md#linear-light): LIGHT can store the light it
+  works out, not held at 255: light pages as half-float OpenEXR files beside the map
+  (`maps/<map>/lm_NNNN.exr`, every page external), light grid points of 16 bytes with
+  half-float light, and the sun's share worked out on that light. Worldspawn's
+  `_light_format` is `linear`. On by default for `grapple` (`-linearlight`;
+  `-nolinearlight` turns it off); gamma, sRGB, exposure, compensation, contrast and
+  saturation are ignored with it. Tools that read 8-bit light refuse a linear BSP.
+
 ### Fixed
 
 - Publishing a release waits for the draft it has just created to appear in GitHub's

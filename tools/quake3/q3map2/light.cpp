@@ -36,6 +36,7 @@
 #include "light_probes.h"
 #include "surface_extra.h"
 #include "bspfile_rbsp.h"
+#include "bspfile_ibsp.h"
 #include <set>
 
 
@@ -1682,6 +1683,11 @@ static void TraceGrid( int num ){
 		/* vortex: apply gridscale and gridambientscale here */
 		bgp.ambient[ i ] = ColorToBytes( color, gridScale * gridAmbientScale );
 		bgp.directed[ i ] = ColorToBytes( gp.directed[ i ], gridScale );
+
+		/* the same as linear light; the grid lump holds style 0 only */
+		if ( linearLight && i == 0 ) {
+			bspGridLinear[ num ] = { ColorToLinear( color, gridScale * gridAmbientScale ), ColorToLinear( gp.directed[ i ], gridScale ) };
+		}
 		/*
 		 * HACK: if there's a non-zero directed component, this
 		 * lightgrid cell is useful. However, q3 skips grid
@@ -1775,6 +1781,7 @@ static void SetupGrid( const Vector3& ambientColor ){
 			.directed = makeArray4( Vector3b( 0 ) ),
 			.styles{ LS_NORMAL, LS_NONE, LS_NONE, LS_NONE },
 			.latLong{ 0, 0 } } );
+		bspGridLinear.assign( linearLight ? numGridPoints : 0, bspGridLinear_t{ Vector3( 0 ), Vector3( 0 ) } );
 	}
 
 	/* note it */
@@ -1934,6 +1941,59 @@ static void SetupSunShare(){
 
 
 /*
+   SetupLinearLight()
+   -linearlight: ignores, and says so, the colour steps of ColorToBytes but the brightness scales,
+   in every output (vertex colours too), and stores every page beside the map
+ */
+
+static void SetupLinearLight(){
+	if ( g_game->write != WriteIBSPFile ) {
+		Error( "Linear light (-linearlight) needs a game with the IBSP writer, not %s", g_game->arg );
+	}
+	const auto ignore = []( auto& value, auto neutral, const char* what ){
+		if ( value != neutral ) {
+			Sys_Printf( "Linear light: %s is ignored\n", what );
+			value = neutral;
+		}
+	};
+	ignore( lightmapGamma, 1.0f, "lighting gamma (-gamma)" );
+	ignore( lightmapsRGB, false, "sRGB lightmap encoding (-sRGBlight, -sRGB)" );
+	ignore( lightmapExposure, 0.0f, "lighting exposure (-exposure)" );
+	ignore( lightmapCompensate, 1.0f, "lighting compensation (-compensate)" );
+	ignore( lightmapContrast, 1.0f, "lighting contrast (-contrast)" );
+	ignore( g_lightmapSaturation, 1.0f, "lighting saturation (-saturation)" );
+	if ( !externalLightmaps ) {
+		externalLightmaps = true;
+		Sys_Printf( "Linear light: storing all lightmaps externally\n" );
+	}
+}
+
+
+
+/*
+   SetupLightFormat()
+   records linear light in worldspawn's _light_format, or takes away an earlier record
+ */
+
+static void SetupLightFormat(){
+	if ( linearLight ) {
+		entities[ 0 ].setKeyValue( "_light_format", "linear" );
+	}
+	else{
+		entities[ 0 ].epairs.remove_if( []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_light_format" ); } );
+	}
+	/* the grid is not traced again (-nogrid): its light as it was stored */
+	if ( linearLight && bspGridLinear.size() != bspGridPoints.size() ) {
+		Sys_Warning( "Linear light: the light grid is not traced; its 8 bit light is stored as linear light\n" );
+		bspGridLinear.resize( bspGridPoints.size() );
+		for ( size_t i = 0; i < bspGridPoints.size(); ++i )
+			bspGridLinear[ i ] = { Vector3( bspGridPoints[ i ].ambient[ 0 ] ) / 255.0f, Vector3( bspGridPoints[ i ].directed[ 0 ] ) / 255.0f };
+	}
+}
+
+
+
+/*
    LightWorld()
    does what it says...
  */
@@ -2007,6 +2067,7 @@ static void LightWorld( bool fastAllocate, bool bounceStore, q3mapx::LightProbes
 		return;
 	}
 	SetupSunShare();
+	SetupLightFormat();
 
 	/* calculate lightgrid */
 	if ( !noGridLighting ) {
@@ -2203,6 +2264,11 @@ int LightMain( Args& args ) try {
 	sunShare = g_game->sunShare;
 	if ( sunShare ) {
 		Sys_Printf( " sun's share pages: enabled\n" );
+	}
+
+	linearLight = g_game->linearLight;
+	if ( linearLight ) {
+		Sys_Printf( " linear light: enabled\n" );
 	}
 
 	lightmapGamma = g_game->lightmapGamma;
@@ -2892,6 +2958,14 @@ int LightMain( Args& args ) try {
 			sunShare = false;
 			Sys_Printf( "Not writing the sun's share pages\n" );
 		}
+		while ( args.takeArg( "-linearlight" ) ) {
+			linearLight = true;
+			Sys_Printf( "Storing linear light: OpenEXR light pages, 16 byte grid points\n" );
+		}
+		while ( args.takeArg( "-nolinearlight" ) ) {
+			linearLight = false;
+			Sys_Printf( "Storing light as 8 bit bytes\n" );
+		}
 		while ( args.takeArg( "-dirtdebug", "-debugdirt" ) ) {
 			dirtDebug = true;
 			Sys_Printf( "Dirtmap debugging enabled\n" );
@@ -2952,6 +3026,11 @@ int LightMain( Args& args ) try {
 
 	if (lmCustomSizeW > 8192 / std::max(superSample,1) || lmCustomSizeH > 8192 / std::max(superSample,1))
 		Error("Supersampled lightmap dimensions must not exceed 8192 pixels");
+
+	/* linear light: the steps that shape stored bytes are ignored, and every page is beside the map */
+	if ( linearLight ) {
+		SetupLinearLight();
+	}
 
 	/* fix up falloff tolerance for sRGB */
 	if ( lightmapsRGB ) {

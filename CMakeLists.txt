@@ -219,6 +219,12 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/light_recovery.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/light-recovery)
     set_tests_properties(light_recovery PROPERTIES TIMEOUT 1800)
+    add_executable(exr_write_test tests/exr_write.cpp tools/quake3/q3map2/exr_write.cpp)
+    target_include_directories(exr_write_test PRIVATE tools/quake3/q3map2)
+    target_link_libraries(exr_write_test PRIVATE ZLIB::ZLIB)
+    add_test(NAME exr_write COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/exr_write.py --writer $<TARGET_FILE:exr_write_test>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/exr-write)
     add_executable(ftx_test tests/ftx.cpp)
     target_include_directories(ftx_test PRIVATE libs)
     add_test(NAME ftx COMMAND ftx_test)
@@ -337,6 +343,11 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/sun-share)
     set_tests_properties(sun_share PROPERTIES TIMEOUT 180)
+    add_test(NAME linear_light COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/linear_light.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/linear-light)
+    set_tests_properties(linear_light PROPERTIES TIMEOUT 600)
     add_test(NAME cli_numbers COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_numbers.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-numbers)

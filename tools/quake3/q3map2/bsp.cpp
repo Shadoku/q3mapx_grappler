@@ -580,6 +580,8 @@ static void OnlyEnts( const char *filename ){
 	const CopiedString save_cmdline( entities[ 0 ].valueForKey( "_q3map2_cmdline" ) );
 	const CopiedString save_version( entities[ 0 ].valueForKey( "_q3map2_version" ) );
 	const CopiedString save_gridsize( entities[ 0 ].valueForKey( "gridsize" ) );
+	const bool linearLight = BSPLightIsLinear(); // the grid kept below is stored as linear light
+	const CopiedString save_pages( entities[ 0 ].valueForKey( "_lightmap_pages" ) ); // the pages kept are still the BSP's
 	const CopiedString save_paint( entities[0].valueForKey( q3mapx::authoring::paintBindingKey ) );
 	const bool stamped = std::ranges::any_of( entities[0].epairs, []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_compiled_with" ); } );
 	const CopiedString save_stamp( entities[0].valueForKey( "_compiled_with" ) );
@@ -599,6 +601,13 @@ static void OnlyEnts( const char *filename ){
 	}
 	if ( !save_gridsize.empty() ) {
 		entities[0].setKeyValue( "gridsize", save_gridsize.c_str() );
+	}
+	if ( !save_pages.empty() ) {
+		entities[0].setKeyValue( "_lightmap_pages", save_pages.c_str() );
+	}
+	entities[0].epairs.remove_if( []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_light_format" ); } );
+	if ( linearLight ) {
+		entities[0].setKeyValue( "_light_format", "linear" );
 	}
 
 	// The stages before keep their record; this one adds the hash of the .map it read.

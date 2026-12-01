@@ -682,6 +682,9 @@ int ConvertJsonMain( Args& args ){
 		path_set_extension( source, ".bsp" );
 		Sys_Printf( "Loading %s\n", source );
 		LoadBSPFile( source );
+		if ( BSPLightIsLinear() ) {
+			Error( "%s holds linear light (_light_format linear): the JSON form has 8 bit light grid points only", source );
+		}
 		ParseEntities();
 		write_json( StringStream( PathExtensionless( source ), '/' ) );
 	}

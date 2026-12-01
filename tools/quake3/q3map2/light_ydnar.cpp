@@ -126,6 +126,17 @@ Vector3b ColorToBytes( const Vector3& color, float scale/* = 1*/, float lmscale/
 	return ColorToFloat(color, scale, lmscale);
 }
 
+/* linear light: of ColorToFloat's steps only the brightness scales, as a plain multiply; 1.0 is what
+   the bytes store as 255, never held there */
+Vector3 ColorToLinear( const Vector3& color, float scale/* = 1*/, float lmscale/* = 1*/ ){
+	if ( scale <= 0 ) scale = 1;
+	if ( lmscale <= 0 ) lmscale = 1;
+	Vector3 sample = color * ( scale * lmscale / 255.0f );
+	for ( int i = 0; i < 3; ++i )
+		value_maximize( sample[ i ], 0.f );
+	return sample;
+}
+
 
 
 /* -------------------------------------------------------------------------------

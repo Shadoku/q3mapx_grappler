@@ -138,10 +138,12 @@ def main():
         common = ["-game", game, "-fs_basepath", directory, "-fs_basegame", "base", "-threads", 2]
         run(exe, [*common, "-meta", *bsp_options, source], directory, "bsp")
         run(exe, [*common, "-vis", "-fast", source], directory, "vis")
-        run(exe, [*common, "-light", "-fast", *light_options, source], directory, "light")
+        # The share of 8 bit stored light; tests/linear_light.py has the share on linear light.
+        linear = ["-nolinearlight"] if game == "grapple" else []
+        run(exe, [*common, "-light", "-fast", *linear, *light_options, source], directory, "light")
         return source.with_suffix(".bsp")
 
-    # The grapple defaults: light, deluxe and sun pages beside the map; indices count light pages.
+    # The grapple defaults (8 bit light): light, deluxe and sun pages beside the map; indices count light pages.
     full = bake("full", [])
     assert worldspawn(full)["_lightmap_pages"] == "light deluxe sun"
     on = external(full)

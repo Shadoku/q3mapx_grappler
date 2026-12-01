@@ -33,6 +33,8 @@
 #include "bspfile_abstract.h"
 #include "bspfile_ibsp.h"
 #include <ctime>
+#include "exr_write.h"
+#include <cmath>
 
 
 
@@ -209,6 +211,52 @@ struct ibspGridPoint_t
 
 
 
+/* the light grid of a BSP with _light_format linear: 16 bytes a point (docs/GRAPPLE-PROFILE.md) */
+struct ibspGridPointLinear_t
+{
+	uint16_t ambient[ 3 ];                  /* little-endian half floats, 1.0 = what 8 bits store as 255 */
+	uint16_t directed[ 3 ];
+	byte latLong[ 2 ];
+	byte unused[ 2 ];
+};
+static_assert( sizeof( ibspGridPointLinear_t ) == 16 );
+
+static float HalfToFloat( uint16_t half ){
+	const int exponent = ( half >> 10 ) & 31, mantissa = half & 1023;
+	const float magnitude = exponent == 0 ? std::ldexp( float( mantissa ), -24 )
+	                      : exponent == 31 ? ( mantissa ? NAN : INFINITY )
+	                      : std::ldexp( float( mantissa | 1024 ), exponent - 25 );
+	return ( half & 0x8000 ) ? -magnitude : magnitude;
+}
+
+/* reads the linear grid into bspGridLinear and, as 8 bit light held at 255, bspGridPoints */
+static void CopyLinearGridLump( const bspHeader_t& header, const MemBuffer& file ){
+	std::vector<ibspGridPointLinear_t> points;
+	const auto& range = header.lumps[ LUMP_LIGHTGRID ];
+	if ( range.length % sizeof( ibspGridPointLinear_t ) != 0 ) {
+		Error( "Invalid BSP: its linear light grid is %d bytes, not a whole number of 16 byte points", range.length );
+	}
+	CopyLump( header, file, LUMP_LIGHTGRID, points );
+	bspGridPoints.clear();
+	bspGridLinear.clear();
+	for ( const auto& point : points ) {
+		bspGridLinear_t linear;
+		for ( int i = 0; i < 3; ++i ) {
+			linear.ambient[ i ] = HalfToFloat( point.ambient[ i ] );
+			linear.directed[ i ] = HalfToFloat( point.directed[ i ] );
+		}
+		bspGridLinear.push_back( linear );
+		bspGridPoints.push_back( bspGridPoint_t{
+			.ambient  = makeArray4( color_to_byte( linear.ambient * 255.0f ) ),
+			.directed = makeArray4( color_to_byte( linear.directed * 255.0f ) ),
+			.styles   { LS_NORMAL, LS_NONE, LS_NONE, LS_NONE },
+			.latLong  { point.latLong[0], point.latLong[1] }
+		} );
+	}
+}
+
+
+
 /*
    LoadIBSPFile()
    loads a quake 3 bsp file into memory
@@ -272,7 +320,13 @@ void LoadIBSPGeometry(const bspHeader_t& header, const MemBuffer& file,
 	CopyLump( header, file, LUMP_VISIBILITY, bspVisBytes );
 	CopyLump( header, file, LUMP_LIGHTMAPS, bspLightBytes );
 	CopyLump( header, file, LUMP_ENTITIES, bspEntData );
-	CopyLump<bspGridPoint_t, ibspGridPoint_t>( header, file, LUMP_LIGHTGRID, bspGridPoints );
+	if ( BSPLightIsLinear() ) {
+		CopyLinearGridLump( header, file );
+	}
+	else{
+		CopyLump<bspGridPoint_t, ibspGridPoint_t>( header, file, LUMP_LIGHTGRID, bspGridPoints );
+		bspGridLinear.clear();
+	}
 
 }
 
@@ -345,6 +399,23 @@ int WriteIBSPFile( FILE *file ){
 	AddLump( file, header.lumps[LUMP_SURFACES], std::vector<ibspDrawSurface_t>( bspDrawSurfaces.begin(), bspDrawSurfaces.end() ) );
 	AddLump( file, header.lumps[LUMP_VISIBILITY], bspVisBytes );
 	AddLump( file, header.lumps[LUMP_LIGHTMAPS], bspLightBytes );
+	if ( BSPLightIsLinear() ) { /* the entity data says how the grid is stored */
+		if ( bspGridLinear.size() != bspGridPoints.size() ) {
+			Error( "WriteIBSPFile: the BSP's worldspawn has _light_format linear, but its light grid has no linear light" );
+		}
+		std::vector<ibspGridPointLinear_t> points( bspGridPoints.size() );
+		for ( size_t i = 0; i < points.size(); ++i ) {
+			for ( int c = 0; c < 3; ++c ) {
+				points[ i ].ambient[ c ] = q3mapx::floatToHalf( bspGridLinear[ i ].ambient[ c ] );
+				points[ i ].directed[ c ] = q3mapx::floatToHalf( bspGridLinear[ i ].directed[ c ] );
+			}
+			points[ i ].latLong[ 0 ] = bspGridPoints[ i ].latLong[ 0 ];
+			points[ i ].latLong[ 1 ] = bspGridPoints[ i ].latLong[ 1 ];
+			points[ i ].unused[ 0 ] = points[ i ].unused[ 1 ] = 0;
+		}
+		AddLump( file, header.lumps[LUMP_LIGHTGRID], points );
+	}
+	else
 	AddLump( file, header.lumps[LUMP_LIGHTGRID], std::vector<ibspGridPoint_t>( bspGridPoints.begin(), bspGridPoints.end() ) );
 	AddLump( file, header.lumps[LUMP_ENTITIES], bspEntData );
 	AddLump( file, header.lumps[LUMP_FOGS], bspFogs );

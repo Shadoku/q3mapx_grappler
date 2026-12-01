@@ -59,6 +59,24 @@ int InspectBSPMain(Args& args) {
             notes.emplace_back("Both 17-lump and 18-lump interpretations are reported; an empty advertisement extension cannot prove Quake Live identity");
         if (fileBytes > INT_MAX) notes.emplace_back("File exceeds the compiler's 2 GiB load/write limit; directory inspection alone remains available");
     }
+    // A BSP whose worldspawn has _light_format linear stores 16 byte light grid points.
+    std::vector<bool> linearLight(layouts.size(),false);
+    for (size_t i=0;i<layouts.size();++i) {
+        const auto& l=layouts[i];
+        if (!l.directory.errors.empty() || std::string_view(l.format->ident)!="IBSP" || l.directory.lumps.empty()) continue;
+        const auto range=l.directory.lumps[0];
+        if (range.length<=0 || range.length>(16<<20)) continue;
+        std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+        std::string text(size_t(range.length),'\0');
+        if (file.seekg(range.offset) && file.read(text.data(),range.length) && EntitiesHaveLinearLight(text)) {
+            linearLight[i]=true;
+            notes.emplace_back(std::string(l.format->id)+": worldspawn has _light_format linear: 16 byte light grid points, light pages beside the BSP");
+        }
+    }
+    const auto recordBytes=[&](size_t layout,size_t lump) {
+        const auto& f=*layouts[layout].format;
+        return linearLight[layout] && std::string_view(f.lumps[lump].name)=="lightgrid" ? 16u : f.lumps[lump].recordBytes;
+    };
     const bool valid=errors.empty();
     std::string displayIdent=ident, identHex;
     constexpr char digits[]="0123456789abcdef";
@@ -77,7 +95,8 @@ int InspectBSPMain(Args& args) {
         w.Key("profile_candidates"); w.StartArray(); for(const auto* p:candidates) w.String(p->arg); w.EndArray();
         w.Key("ambiguous_game"); w.Bool(candidates.size()>1);
         w.Key("layouts"); w.StartArray();
-        for(const auto& l:layouts) {
+        for(size_t n=0;n<layouts.size();++n) {
+            const auto& l=layouts[n];
             const auto& f=*l.format;
             w.StartObject(); w.Key("id"); w.String(f.id); w.Key("title"); w.String(f.title);
             w.Key("valid"); w.Bool(l.directory.errors.empty());
@@ -89,10 +108,11 @@ int InspectBSPMain(Args& args) {
                 const auto& range=l.directory.lumps[i];
                 w.StartObject(); w.Key("index"); w.Uint(unsigned(i)); w.Key("name"); w.String(f.lumps[i].name);
                 w.Key("offset"); w.Int(range.offset); w.Key("bytes"); w.Int(range.length);
-                w.Key("record_bytes"); w.Uint(f.lumps[i].recordBytes);
+                const unsigned record=recordBytes(n,i);
+                w.Key("record_bytes"); w.Uint(record);
                 w.Key("records");
-                if(f.lumps[i].recordBytes && range.length >= 0 && unsigned(range.length)%f.lumps[i].recordBytes==0)
-                    w.Uint(unsigned(range.length)/f.lumps[i].recordBytes);
+                if(record && range.length >= 0 && unsigned(range.length)%record==0)
+                    w.Uint(unsigned(range.length)/record);
                 else w.Null();
                 w.EndObject();
             }
