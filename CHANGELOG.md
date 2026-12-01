@@ -7,6 +7,8 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
 ### Added
 
 - [Linear light](docs/GRAPPLE-PROFILE.md#linear-light): LIGHT can store the light it
@@ -87,7 +89,8 @@ First public GitHub release. Includes the compiler and native Qt workbench;
 - The Linux archive uses system libraries; install the runtime dependencies in
   `docs/RELEASE.md`. OpenCL hardware tests may skip on hosted runners.
 
-[Unreleased]: https://github.com/themuffinator/q3mapx/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/themuffinator/q3mapx/compare/v0.7.0...HEAD
 [0.4.0]: https://github.com/themuffinator/q3mapx/releases/tag/v0.4.0
 [0.5.0]: https://github.com/themuffinator/q3mapx/compare/v0.4.0...v0.5.0
 [0.6.0]: https://github.com/themuffinator/q3mapx/compare/v0.5.0...v0.6.0
+[0.7.0]: https://github.com/themuffinator/q3mapx/compare/v0.6.0...v0.7.0
