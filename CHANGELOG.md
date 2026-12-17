@@ -7,6 +7,17 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Added
+
+- [Foliage clumps](docs/GRAPPLE-PROFILE.md#foliage-clumps): LIGHT bakes the shadow of each
+  `foliage_clump` entity's leaves, made from its `origin`, `radius` and `density` by
+  [the leaf rule](docs/FOLIAGE-LEAF-RULE.md) the game draws them by. Lightmaps of sample
+  size up to 8 units (`-foliagesamplesize N`) are shadowed by the leaves themselves; coarser
+  lightmaps and the light grid by a soft ball of the same mean shade (`-nofoliagegrid` leaves
+  the grid out). Dirt ignores them. `-nofoliageshadows` leaves them all out. Worldspawn's
+  `_foliage_rule` records the rule, 1, when a clump is baked. Maps without `foliage_clump`
+  entities are lit exactly as before.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

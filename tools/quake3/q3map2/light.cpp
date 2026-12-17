@@ -37,6 +37,7 @@
 #include "surface_extra.h"
 #include "bspfile_rbsp.h"
 #include "bspfile_ibsp.h"
+#include "leaf_clumps.h"
 #include <set>
 
 
@@ -1458,6 +1459,8 @@ static void TraceGrid( int num ){
 	thread_local std::vector<contribution_t> contributions;
 	contributions.resize( std::min( lights.size() + ( floodlighty ? 2u : 0u ), size_t( MAX_CONTRIBUTIONS ) ) );
 	trace_t trace;
+	/* foliage clumps darken the grid as balls, unless -nofoliagegrid */
+	trace.foliage = noFoliageGrid ? EFoliageTrace::None : EFoliageTrace::Balls;
 
 	/* get grid points */
 	rawGridPoint_t& gp = rawGridPoints[ num ];
@@ -1988,6 +1991,62 @@ static void SetupLightFormat(){
 		bspGridLinear.resize( bspGridPoints.size() );
 		for ( size_t i = 0; i < bspGridPoints.size(); ++i )
 			bspGridLinear[ i ] = { Vector3( bspGridPoints[ i ].ambient[ 0 ] ) / 255.0f, Vector3( bspGridPoints[ i ].directed[ 0 ] ) / 255.0f };
+	}
+}
+
+
+
+/*
+   SetupFoliageClumps()
+   reads the map's foliage_clump entities and makes each one's leaves by the leaf rule
+   (docs/FOLIAGE-LEAF-RULE.md) and its soft ball; records the rule in worldspawn's _foliage_rule
+   when a clump is baked, and takes an earlier record away otherwise
+ */
+
+static void SetupFoliageClumps(){
+	foliageBalls.clear();
+	foliageLeaves.clear();
+	if ( !noFoliageShadows ) {
+		for ( const entity_t& e : entities )
+		{
+			if ( !e.classname_is( "foliage_clump" ) ) {
+				continue;
+			}
+			/* in double precision, as the rule asks: the seed rounds the middle to an eighth of a unit */
+			leaf_clumps::Clump clump{ { 0, 0, 0 }, 64, 1 };
+			std::sscanf( e.valueForKey( "origin" ), "%lf %lf %lf", &clump.middle[ 0 ], &clump.middle[ 1 ], &clump.middle[ 2 ] );
+			if ( const char *value; e.read_keyvalue( value, "radius" ) ) {
+				clump.radius = std::atof( value );
+			}
+			if ( const char *value; e.read_keyvalue( value, "density" ) ) {
+				clump.density = std::atof( value );
+			}
+			if ( !( clump.radius > 0 ) || !( clump.density > 0 ) ) {
+				Sys_Warning( "foliage_clump at (%g %g %g): radius %g and density %g must be above 0; left out\n",
+				             clump.middle[ 0 ], clump.middle[ 1 ], clump.middle[ 2 ], clump.radius, clump.density );
+				continue;
+			}
+			const std::vector<leaf_clumps::Leaf> leaves = leaf_clumps::Leaves( clump );
+			for ( const leaf_clumps::Leaf& leaf : leaves )
+			{
+				std::array<Vector3, 4> corners;
+				for ( int i = 0; i < 4; ++i ) {
+					corners[ i ] = Vector3( leaf.corners[ i ][ 0 ], leaf.corners[ i ][ 1 ], leaf.corners[ i ][ 2 ] );
+				}
+				foliageLeaves.push_back( corners );
+			}
+			foliageBalls.push_back( { Vector3( clump.middle[ 0 ], clump.middle[ 1 ], clump.middle[ 2 ] ), float( clump.radius ),
+			                          float( leaf_clumps::BallExtinction( clump, leaves ) ) } );
+		}
+	}
+
+	if ( !foliageBalls.empty() ) {
+		Sys_Printf( "%9zu foliage clumps (%zu leaves): leaves where the sample size is at most %d units, else balls\n",
+		            foliageBalls.size(), foliageLeaves.size(), foliageSampleSize );
+		entities[ 0 ].setKeyValue( "_foliage_rule", String64( leaf_clumps::RULE ) );
+	}
+	else{
+		entities[ 0 ].epairs.remove_if( []( const epair_t& ep ){ return EPAIR_EQUAL( ep.key.c_str(), "_foliage_rule" ); } );
 	}
 }
 
@@ -2958,6 +3017,18 @@ int LightMain( Args& args ) try {
 			sunShare = false;
 			Sys_Printf( "Not writing the sun's share pages\n" );
 		}
+		while ( args.takeArg( "-nofoliageshadows" ) ) {
+			noFoliageShadows = true;
+			Sys_Printf( "Foliage clumps cast no shadows\n" );
+		}
+		while ( args.takeArg( "-nofoliagegrid" ) ) {
+			noFoliageGrid = true;
+			Sys_Printf( "The light grid ignores foliage clumps\n" );
+		}
+		while ( args.takeArg( "-foliagesamplesize" ) ) {
+			foliageSampleSize = args.takeInt( 0, 1048576 );
+			Sys_Printf( "Lightmaps of sample size up to %d units traced against foliage leaves\n", foliageSampleSize );
+		}
 		while ( args.takeArg( "-linearlight" ) ) {
 			linearLight = true;
 			Sys_Printf( "Storing linear light: OpenEXR light pages, 16 byte grid points\n" );
@@ -3123,6 +3194,9 @@ int LightMain( Args& args ) try {
 	if (!probes) { SetupDirt(); SetupFloodLight(); }
 	SetupSurfaceLightmaps(!probes);
 	if (probes) probes->prepareSurfaces();
+
+	/* foliage clumps' leaves and balls, before the trace is built */
+	if ( !probes ) SetupFoliageClumps();
 
 	/* initialize the surface facet tracing */
 	SetupTraceNodes();

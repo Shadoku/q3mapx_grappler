@@ -61,6 +61,7 @@ struct traceInfo_t
 	const shaderInfo_t          *si;
 	int surfaceNum, castShadows;
 	bool skipGrid;
+	bool foliageLeaf = false;           /* a foliage clump's leaf: traced only by a trace that takes leaves */
 };
 
 struct traceWinding_t
@@ -128,7 +129,8 @@ static int AddTraceInfo( const traceInfo_t& ti ){
 		if ( traceInfos[ num ].si          == ti.si &&
 		     traceInfos[ num ].surfaceNum  == ti.surfaceNum &&
 		     traceInfos[ num ].castShadows == ti.castShadows &&
-		     traceInfos[ num ].skipGrid    == ti.skipGrid ) {
+		     traceInfos[ num ].skipGrid    == ti.skipGrid &&
+		     traceInfos[ num ].foliageLeaf == ti.foliageLeaf ) {
 			return num;
 		}
 	}
@@ -973,6 +975,41 @@ static void PopulateWithPicoModel( int castShadows, const std::vector<const AssM
 
 
 /*
+   PopulateWithFoliageLeaves()
+   filters the foliage clumps' leaves into the raytracing tree: shadow-only quads that every
+   group receives; the triangle test does not cull, so a leaf blocks a ray from either side
+ */
+
+static void PopulateWithFoliageLeaves(){
+	if ( foliageLeaves.empty() ) {
+		return;
+	}
+
+	/* not a surface: no shader of the map's, opaque */
+	static const shaderInfo_t leafShader( "foliage_clump leaf" );
+	traceInfo_t ti;
+	ti.si = &leafShader;
+	ti.castShadows = 1;
+	ti.surfaceNum = -1;
+	ti.skipGrid = true;
+	ti.foliageLeaf = true;
+
+	traceWinding_t tw;
+	memset( &tw, 0, sizeof( tw ) );
+	tw.infoNum = AddTraceInfo( ti );
+	tw.numVerts = 4;
+	for ( const auto& leaf : foliageLeaves )
+	{
+		for ( int i = 0; i < 4; ++i ) {
+			tw.v[ i ].xyz = leaf[ i ];
+		}
+		FilterTraceWindingIntoNodes_r( tw, headNodeNum );
+	}
+}
+
+
+
+/*
    PopulateTraceNodes() - ydnar
    fills the raytracing tree with world and entity occluders
  */
@@ -1051,6 +1088,9 @@ static void PopulateTraceNodes(){
 			continue;
 		}
 	}
+
+	/* foliage clumps' leaves */
+	PopulateWithFoliageLeaves();
 }
 
 
@@ -1196,6 +1236,11 @@ static bool TraceTriangle( const traceInfo_t& ti, const traceTriangle_t& tt, tra
 		if ( abs( ti.castShadows ) != abs( trace->recvShadows ) ) {
 			return false;
 		}
+	}
+
+	/* foliage leaves only for a trace that takes them (a fine lightmap) */
+	if ( ti.foliageLeaf && trace->foliage != EFoliageTrace::Leaves ) {
+		return false;
 	}
 
 	/* skip patches when doing the grid (FIXME this is an ugly hack) */
@@ -1365,6 +1410,13 @@ static bool TraceWinding( traceWinding_t *tw, trace_t *trace ){
 
 #define TRACELINE_R_HALF_ITERATIVE 1
 
+/* the first solid leaf a ray enters: the near side is traced first, so the first one noted is nearest */
+static void NoteSolidReach( const Vector3& origin, trace_t *trace ){
+	if ( !trace->passSolid ) {
+		trace->solidReach = vector3_length( origin - trace->origin );
+	}
+}
+
 #if TRACELINE_R_HALF_ITERATIVE
 static bool TraceLine_r( int nodeNum, const Vector3& start, const Vector3& end, trace_t *trace )
 #else
@@ -1384,6 +1436,7 @@ static bool TraceLine_r( int nodeNum, const Vector3& origin, const Vector3& end,
 	{
 		/* bogus node number means solid, end tracing unless testing all */
 		if ( nodeNum < 0 ) {
+			NoteSolidReach( origin, trace );
 			trace->hit = origin;
 			trace->passSolid = true;
 			return true;
@@ -1394,6 +1447,7 @@ static bool TraceLine_r( int nodeNum, const Vector3& origin, const Vector3& end,
 
 		/* solid? */
 		if ( node->type == TRACE_LEAF_SOLID ) {
+			NoteSolidReach( origin, trace );
 			trace->hit = origin;
 			trace->passSolid = true;
 			return true;
@@ -1491,9 +1545,45 @@ static bool TraceLine_r( int nodeNum, const Vector3& origin, const Vector3& end,
    rewrote this function a bit :)
  */
 
+/*
+   ThroughFoliageBalls()
+   a coarse lightmap's or the grid's trace through the foliage balls: the light is multiplied by
+   exp(-sum of each ball's loss a unit times the ray's way through it), up to where the ray first
+   enters a solid leaf (with testall, a sun's ray goes on through the sky; a ball beyond it is not
+   in the way)
+ */
+
+static void ThroughFoliageBalls( trace_t *trace ){
+	if ( trace->foliage != EFoliageTrace::Balls || foliageBalls.empty() ) {
+		return;
+	}
+	const float reach = trace->passSolid ? std::min( trace->distance, trace->solidReach ) : trace->distance;
+	float depth = 0;
+	for ( const foliageBall_t& ball : foliageBalls )
+	{
+		const Vector3 toMiddle = ball.middle - trace->origin;
+		const float along = vector3_dot( toMiddle, trace->direction );
+		const float half2 = ball.radius * ball.radius - ( vector3_length_squared( toMiddle ) - along * along );
+		if ( half2 <= 0 ) {
+			continue;
+		}
+		const float half = std::sqrt( half2 );
+		const float way = std::min( along + half, reach ) - std::max( along - half, 0.0f );
+		if ( way > 0 ) {
+			depth += way * ball.extinction;
+		}
+	}
+	if ( depth > 0 ) {
+		trace->color *= std::exp( -depth );
+	}
+}
+
+
+
 void TraceLine( trace_t *trace ){
 	/* setup output (note: this code assumes the input data is completely filled out) */
 	trace->passSolid = false;
+	trace->solidReach = 0;
 	trace->opaque = false;
 	trace->compileFlags = 0;
 	memset( trace->skyIndices, 0, sizeof( trace->skyIndices ) );
@@ -1513,6 +1603,7 @@ void TraceLine( trace_t *trace ){
 
 	/* skip surfaces? */
 	if ( noSurfaces ) {
+		ThroughFoliageBalls( trace );
 		return;
 	}
 
@@ -1542,6 +1633,9 @@ void TraceLine( trace_t *trace ){
 			//%		return;
 		}
 	}
+
+	/* nothing opaque in the way: the light through the foliage balls */
+	ThroughFoliageBalls( trace );
 }
 
 

@@ -1465,6 +1465,19 @@ void SetupDirt(){
 }
 
 
+/* dirt and floodlight trace through foliage clumps as if they were not there, also when handed a
+   trace that takes them (a vertex's, the grid's): the ground under a tree is not darkened twice */
+struct FoliageIgnored
+{
+	trace_t *trace;
+	EFoliageTrace foliage;
+	explicit FoliageIgnored( trace_t *trace ) : trace( trace ), foliage( std::exchange( trace->foliage, EFoliageTrace::None ) ){}
+	~FoliageIgnored(){ trace->foliage = foliage; }
+	FoliageIgnored( const FoliageIgnored& ) = delete;
+	FoliageIgnored& operator=( const FoliageIgnored& ) = delete;
+};
+
+
 /*
    DirtForSample()
    calculates dirt value for a given sample
@@ -1486,6 +1499,7 @@ static float DirtForSample( trace_t *trace ){
 	// A prior sunlight trace (or an uninitialized vertex trace) must not select
 	// sky traversal for ambient occlusion.
 	trace->testAll = false;
+	const FoliageIgnored foliageIgnored( trace );
 
 	/* setup */
 	gatherDirt = 0;
@@ -2160,6 +2174,8 @@ static void IlluminateRawLightmapImpl( int rawLightmapNum ){
 	trace.numSurfaces = lm->numLightSurfaces;
 	trace.surfaces = &lightSurfaces[ lm->firstLightSurface ];
 	trace.inhibitRadius = DEFAULT_INHIBIT_RADIUS;
+	/* foliage clumps: their leaves on a fine lightmap, their balls on a coarse one */
+	trace.foliage = lm->actualSampleSize <= foliageSampleSize ? EFoliageTrace::Leaves : EFoliageTrace::Balls;
 
 	/* twosided lighting (may or may not be a good idea for lightmapped stuff) */
 	trace.twoSided = false;
@@ -2938,6 +2954,8 @@ void IlluminateVertexes( int num ){
 		trace.numSurfaces = 1;
 		trace.surfaces = &num;
 		trace.inhibitRadius = DEFAULT_INHIBIT_RADIUS;
+		/* foliage clumps: a vertex is a coarse sample */
+		trace.foliage = EFoliageTrace::Balls;
 
 		/* twosided lighting */
 		trace.twoSided = info.si->twoSided;
@@ -3701,6 +3719,7 @@ float FloodLightForSample( trace_t *trace, float floodLightDistance, bool floodL
 		return 0;
 	}
 	trace->testAll = false;
+	const FoliageIgnored foliageIgnored( trace );
 
 
 	/* setup */

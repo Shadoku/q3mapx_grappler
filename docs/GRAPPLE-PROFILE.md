@@ -355,6 +355,100 @@ luxels are over 1.0, and the brightest is 15.6. `tests/linear_light.py` checks t
 key, the pages, the grid, the share and the later stages; `tests/exr_write.py`
 checks the OpenEXR writer.
 
+## Foliage clumps
+
+The game draws a tree's crown as clumps of leaves, each from a `foliage_clump` entity's
+record alone by [the leaf rule](FOLIAGE-LEAF-RULE.md). LIGHT makes the same leaves from the
+same record and bakes their shadow. It does this for every game; a map with no
+`foliage_clump` entity is lit exactly as before, byte for byte.
+
+### The entity
+
+A `foliage_clump` is a point entity:
+
+| Key | Value |
+| --- | --- |
+| `origin` | the clump's middle, map units |
+| `radius` | map units, default 64 |
+| `density` | default 1 |
+| `color` | the game's; LIGHT does not read it |
+
+The keys are read in double precision, as the rule asks. A clump whose radius or density is
+not above 0 is left out, with a warning naming its origin. The BSP stage keeps the entity
+in the entity lump as any point entity; LIGHT reads it from there.
+
+### What LIGHT does
+
+Each clump has `max(1, round(density × 160 × (radius / 64)³))` leaves, each a flat diamond
+of two triangles, placed, turned and sized by the rule (rule 1). The leaves are not
+surfaces: nothing is added to the BSP, they give off and bounce no light, and they take
+none. They only stand in the way of light, in one of two ways:
+
+- **Leaves**, on a fine lightmap: a lightmap whose sample size (the size it is lit at, after
+  a shader's or entity's sample size and any increase to fit the page) is at most
+  `-foliagesamplesize` units, 8 by default, is traced against every leaf as an opaque
+  triangle that blocks a ray from either side. At the `grapple` default of 4 units the
+  ground shows dappled shadow: deep where leaves overlap, lit through the gaps.
+- **A soft ball**, everywhere else: a coarser lightmap, the vertex light of a surface with
+  no lightmap, and the light grid skip the leaves and take each clump as a ball of its
+  radius about its middle. A ray's light is multiplied by `exp(−k × c)` for each ball it
+  crosses, where `c` is the length of its way through the ball (up to where the ray first
+  enters a solid leaf of the map, so that a sun's ray, which is traced on through the sky,
+  is not dimmed by a ball beyond it) and
+
+  ```text
+  k = (the sum of the clump's leaves' areas / 2) / (4/3 × pi × radius³)
+  ```
+
+  The leaves fill the ball evenly and face every way, so a leaf of area `A` shows `A / 2` to
+  a ray on average; `k` is the share of a ray's light they would take per unit of its way.
+  It is about `0.0067 × density` a unit (a leaf at size 1 is 89.6 square units), whatever
+  the radius. Nothing is fitted: in `tests/foliage_clumps.py`, under a sun straight
+  overhead, the mean light over a clump's shadow is within a tenth of the leaves' (for a
+  clump of radius 48 and density 1.5, 0.791 of the open floor's light under leaves, 0.786
+  under the ball at 16 units a luxel and 0.775 at 4; radius 32, density 3: 0.747, 0.812
+  and 0.769).
+
+  The light grid is darkened by the balls, so a grid point inside a crown, or under it, is
+  darker than one above it. `-nofoliagegrid` leaves the grid as without clumps.
+
+Leaves and balls are in the way of every light: point lights, spotlights, the sun, the
+sky's light, surface lights and bounced light. A lightmap that receives shadows only from
+its own group (a negative `_rs`/`_receiveshadows`, other than -1) does not see them, as it
+does not see worldspawn's shadows.
+
+**Dirt and floodlight ignore them**, so the ground under a tree is not darkened twice.
+
+The sun's share and deluxe pages need nothing of their own: a leaf's shadow is a shadow
+and a ball dims light as an `alphashadow` or `lightfilter` surface does, so where the sun is
+blocked or dimmed its share falls with it.
+
+### Options
+
+| Option | |
+| --- | --- |
+| `-foliagesamplesize N` | lightmaps of sample size up to `N` units are traced against the leaves (default 8; 0 takes the ball everywhere) |
+| `-nofoliagegrid` | the light grid ignores the clumps |
+| `-nofoliageshadows` | no leaves and no balls: LIGHT writes exactly what it writes for the map without its `foliage_clump` entities (which stay in the entity lump), and no `_foliage_rule` |
+
+### `_foliage_rule`
+
+When LIGHT bakes at least one clump it writes the worldspawn key `_foliage_rule` with the
+rule's number, `1`, so that the game can tell that the baked shadow matches its leaves.
+Otherwise (no clump, every clump left out, or `-nofoliageshadows`) it takes away any
+`_foliage_rule` an earlier compile left. `-onlyents` keeps the key from the BSP, as the
+light it keeps is still the BSP's.
+
+### Cost
+
+The leaves cost trace time where they are; the balls cost a little for every ray of a
+coarse lightmap or the grid (a test against each clump's ball). In `tests/foliage_clumps.py`,
+a room 768 by 384 units, at 4 units a luxel, with 100 clumps of radius 40 to 52 and density 3
+(18,325 leaves) over its floor, LIGHT took about 1.5 seconds with them against 0.35 without
+(`-fast`, or none), and 4.5 against 1.2 with `-samples 3 -filter -bounce 2`, on four threads.
+Each leaf is two of the trace's triangles, 88 bytes each: about 3 MB for that room's
+leaves, more where the trace splits them.
+
 ## The compile stamp
 
 Only the `grapple` profile writes the stamp. Other profiles leave their entity

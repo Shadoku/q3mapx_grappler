@@ -67,6 +67,8 @@
 #include "bitflags.h"
 #include <list>
 #include <forward_list>
+#include <array>
+#include <vector>
 #include <algorithm>
 #include "qmath.h"
 #include "unsortedset.h"
@@ -1212,11 +1214,21 @@ struct light_t
 };
 
 
+/* what a trace makes of foliage clumps (leaf_clumps.h): nothing (dirt, floodlight and the like),
+   their leaves as shadow-only triangles (a fine lightmap), or soft balls (a coarse lightmap, the grid) */
+enum class EFoliageTrace
+{
+	None,
+	Leaves,
+	Balls,
+};
+
 struct trace_t
 {
 	/* constant input */
 	bool testOcclusion, forceSunlight, testAll;
 	int recvShadows;
+	EFoliageTrace foliage = EFoliageTrace::None;
 
 	int numSurfaces;
 	int                 *surfaces;
@@ -1250,6 +1262,7 @@ struct trace_t
 	Vector3 hit;
 	int compileFlags;                   /* for determining surface compile flags traced through */
 	bool passSolid;
+	float solidReach;                   /* how far along the ray it first enters a solid leaf (foliage balls end there) */
 	bool opaque;
 	float forceSubsampling;             /* needs subsampling (alphashadow), value = max color contribution possible from it */
 
@@ -2160,6 +2173,19 @@ inline bool debugDeluxemap;
 inline int deluxemode;                  /* deluxemap format (0 - modelspace, 1 - tangentspace with renormalization, 2 - tangentspace without renormalization) */
 inline bool sunShare;                   /* write the sun's share page after each lightmap page (and its deluxe page) */
 inline bool linearLight;                /* store linear light: OpenEXR light pages beside the map, 16 byte grid points */
+
+/* foliage clumps (docs/GRAPPLE-PROFILE.md#foliage-clumps): each foliage_clump entity's leaves by the leaf rule */
+struct foliageBall_t
+{
+	Vector3 middle;
+	float radius;
+	float extinction;                   /* light lost a unit of a ray's way through the ball */
+};
+inline bool noFoliageShadows;           /* -nofoliageshadows: no leaves and no balls */
+inline bool noFoliageGrid;              /* -nofoliagegrid: the light grid ignores the balls */
+inline int foliageSampleSize = 8;       /* a lightmap whose sample size is at most this is traced against the leaves */
+inline std::vector<foliageBall_t> foliageBalls;
+inline std::vector<std::array<Vector3, 4>> foliageLeaves;
 
 inline bool fast;
 inline bool fastpoint = true;

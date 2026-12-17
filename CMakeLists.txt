@@ -225,6 +225,11 @@ if(BUILD_TESTING)
     add_test(NAME exr_write COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/exr_write.py --writer $<TARGET_FILE:exr_write_test>
         --work-dir ${CMAKE_BINARY_DIR}/tests/exr-write)
+    add_executable(leaf_clumps_test tests/leaf_clumps.cpp tools/quake3/q3map2/leaf_clumps.cpp)
+    target_include_directories(leaf_clumps_test PRIVATE tools/quake3/q3map2)
+    add_test(NAME leaf_clumps COMMAND leaf_clumps_test
+        ${CMAKE_CURRENT_SOURCE_DIR}/docs/FOLIAGE-LEAF-RULE.md)
+    set_tests_properties(leaf_clumps PROPERTIES TIMEOUT 30)
     add_executable(ftx_test tests/ftx.cpp)
     target_include_directories(ftx_test PRIVATE libs)
     add_test(NAME ftx COMMAND ftx_test)
@@ -348,6 +353,11 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/linear-light)
     set_tests_properties(linear_light PROPERTIES TIMEOUT 600)
+    add_test(NAME foliage_clumps COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foliage_clumps.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/foliage-clumps)
+    set_tests_properties(foliage_clumps PROPERTIES TIMEOUT 600)
     add_test(NAME cli_numbers COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_numbers.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-numbers)
