@@ -25,19 +25,19 @@ libpng, libjpeg, and zlib. Qt 6.4+ Core/Gui/Widgets builds the desktop workbench
 assets are needed to build the compiler. Windows GCC/MinGW and Linux GCC are
 validated toolchains; MSVC is not yet validated against inherited constructs.
 
-On Windows, install the following from an MSYS2 MINGW64 shell if not already present:
+On Windows, install the following from an MSYS2 UCRT64 shell if not already present:
 
 ```sh
-pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake \
-  mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf mingw-w64-x86_64-glib2 \
-  mingw-w64-x86_64-libxml2 mingw-w64-x86_64-assimp mingw-w64-x86_64-libpng \
-  mingw-w64-x86_64-libjpeg-turbo mingw-w64-x86_64-zlib mingw-w64-x86_64-qt6-base
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
+  mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-glib2 \
+  mingw-w64-ucrt-x86_64-libxml2 mingw-w64-ucrt-x86_64-assimp mingw-w64-ucrt-x86_64-libpng \
+  mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-qt6-base
 ```
 
 Then, from the repository in PowerShell (adjust the MSYS2 path if needed):
 
 ```powershell
-$env:PATH = 'C:\msys64\mingw64\bin;' + $env:PATH
+$env:PATH = 'C:\msys64\ucrt64\bin;' + $env:PATH
 cmake --preset release
 cmake --build --preset release --parallel 8
 ctest --preset release

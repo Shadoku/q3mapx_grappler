@@ -106,9 +106,9 @@ jobs:
           persist-credentials: false
       - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: git mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-pkgconf mingw-w64-x86_64-glib2 mingw-w64-x86_64-libxml2 mingw-w64-x86_64-assimp mingw-w64-x86_64-libpng mingw-w64-x86_64-libjpeg-turbo mingw-w64-x86_64-zlib mingw-w64-x86_64-python mingw-w64-x86_64-qt6-base
+          install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-glib2 mingw-w64-ucrt-x86_64-libxml2 mingw-w64-ucrt-x86_64-assimp mingw-w64-ucrt-x86_64-libpng mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-qt6-base
       - name: Verify packaging tools
         run: |
           set -euo pipefail
@@ -121,7 +121,7 @@ jobs:
       - name: Full release regressions
         run: ctest --preset release --output-junit "$GITHUB_WORKSPACE/build/release/release-tests.xml"
       - name: Package with licences and exact dependency sources
-        run: python tools/package_windows.py --msys-root "$(cygpath -m /)" --fetch-dependency-sources
+        run: python tools/package_windows.py --msys-root "$(cygpath -m /)" --prefix ucrt64 --fetch-dependency-sources
       - name: Test portable runtime without development DLL paths
         env:
           RELEASE_VERSION: ${{ inputs.version }}

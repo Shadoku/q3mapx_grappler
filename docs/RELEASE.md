@@ -143,8 +143,9 @@ python tests/package_smoke.py --package-dir build/package/q3mapx-0.4.0-windows-x
 
 The packager requires Python 3.9+, the configured MinGW toolchain, CMake,
 `objdump`, `qtpaths6` and `windeployqt6`. `--build-dir` selects a different build;
-`--cli-only` omits the workbench. `--prefix ucrt64` supports that MSYS2 layout but
-is not part of the initial locally tested matrix. Output always stays under
+`--cli-only` omits the workbench. The toolchain is MSYS2's UCRT64 (`--prefix ucrt64`,
+the default), which the release workflow builds with; `--prefix mingw64` remains for
+an older MINGW64 installation. Output always stays under
 `build/package/`. Existing package directories are rejected rather than overwritten.
 Use `--name` for another artifact name. `--allow-dirty` explicitly labels a local
 development snapshot and includes its current source; release packages should use

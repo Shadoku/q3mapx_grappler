@@ -26,6 +26,12 @@ While the project is below 1.0, minor releases may change experimental interface
   differ), its `density` and `color` from the node's glTF extras. `-onlyents` writes them
   again. Maps whose models have no markers compile exactly as before.
 
+### Changed
+
+- The Windows build and package use MSYS2's UCRT64 environment in place of MINGW64,
+  which no longer carries assimp. The Windows runtime is now the Universal C Runtime,
+  part of Windows 10 and later.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

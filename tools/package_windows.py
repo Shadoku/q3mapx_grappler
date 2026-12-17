@@ -82,7 +82,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-dir',type=Path,default=ROOT/'build/release')
     parser.add_argument('--msys-root',type=Path,default=Path('C:/msys64'))
-    parser.add_argument('--prefix',default='mingw64',choices=['mingw64','ucrt64'])
+    parser.add_argument('--prefix',default='ucrt64',choices=['mingw64','ucrt64'])
     from release import read_version
     version=read_version(ROOT)
     parser.add_argument('--name',default=f'q3mapx-{version}-windows-x64')
