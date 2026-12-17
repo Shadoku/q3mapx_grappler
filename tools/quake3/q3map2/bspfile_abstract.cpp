@@ -286,6 +286,7 @@ void WriteBSPFile( const char *filename ){
  */
 
 bool BSPLightIsLinear(){
+	if ( bspEntData.empty() ) return false; // an empty lump's data() may be null, which strnlen() must not be handed
 	return EntitiesHaveLinearLight( std::string_view( bspEntData.data(), strnlen( bspEntData.data(), bspEntData.size() ) ) );
 }
 

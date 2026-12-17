@@ -32,6 +32,10 @@ While the project is below 1.0, minor releases may change experimental interface
   which no longer carries assimp. The Windows runtime is now the Universal C Runtime,
   part of Windows 10 and later.
 
+### Fixed
+
+- Reading a BSP with an empty entity lump no longer hands a null pointer to `strnlen()`.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
