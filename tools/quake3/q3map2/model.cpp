@@ -45,6 +45,7 @@
 #include ASSIMP_INCLUDE(assimp/mesh.h)
 
 #include <map>
+#include <optional>
 
 
 class AssLogger : public Assimp::Logger
@@ -1579,5 +1580,205 @@ void AddTriangleModels( entity_t& eparent ){
 
 		/* insert the model */
 		InsertModel( model, skin, frame, ModelGetTransform( e, eparent.origin ), &remaps, eparent, spawnFlags, clipDepth, params );
+	}
+}
+
+
+
+/*
+   AddModelFoliageClumps()
+   a misc_model's foliage clump markers become foliage_clump entities (docs/GRAPPLE-PROFILE.md):
+   a marker is a node with no mesh whose name starts foliage_clump; its place is the clump's middle,
+   its scale the radius, and its glTF extras may hold density and color. The game reads only the
+   map's entities for a misc_model, never its file, and LIGHT bakes the clumps from them.
+ */
+
+namespace
+{
+constexpr char c_clumpMarkerPrefix[] = "foliage_clump";
+
+struct ClumpMarker
+{
+	CopiedString name;
+	Matrix4 transform;                  /* the node's place in the model, Z up, as the model's vertices are */
+	std::optional<double> density;
+	std::optional<std::array<double, 3>> color;
+};
+
+/* a metadata entry as a number, if it is one */
+std::optional<double> metadata_number( const aiMetadataEntry& entry ){
+	switch ( entry.mType )
+	{
+	case AI_INT32: return *static_cast<const int32_t*>( entry.mData );
+	case AI_UINT32: return *static_cast<const uint32_t*>( entry.mData );
+	case AI_INT64: return double( *static_cast<const int64_t*>( entry.mData ) );
+	case AI_UINT64: return double( *static_cast<const uint64_t*>( entry.mData ) );
+	case AI_FLOAT: return *static_cast<const float*>( entry.mData );
+	case AI_DOUBLE: return *static_cast<const double*>( entry.mData );
+	default: return std::nullopt;
+	}
+}
+
+/* density and color from a node's metadata: assimp keeps glTF extras as the node's own entries
+   (5.3) or under a key "extras" (later versions); an array is a metadata of its entries */
+void read_marker_extras( const aiMetadata *metadata, ClumpMarker& marker ){
+	if ( metadata == nullptr ) {
+		return;
+	}
+	for ( unsigned i = 0; i < metadata->mNumProperties; ++i )
+	{
+		const char *key = metadata->mKeys[ i ].C_Str();
+		const aiMetadataEntry& entry = metadata->mValues[ i ];
+		if ( strEqual( key, "density" ) ) {
+			marker.density = metadata_number( entry );
+		}
+		else if ( strEqual( key, "color" ) && entry.mType == AI_AIMETADATA ) {
+			const aiMetadata *array = static_cast<const aiMetadata*>( entry.mData );
+			std::array<double, 3> color;
+			bool numbers = array->mNumProperties >= 3;
+			for ( unsigned c = 0; numbers && c < 3; ++c )
+			{
+				const std::optional<double> value = metadata_number( array->mValues[ c ] );
+				numbers = value.has_value();
+				color[ c ] = value.value_or( 0 );
+			}
+			if ( numbers ) {
+				marker.color = color;
+			}
+		}
+		else if ( strEqual( key, "extras" ) && entry.mType == AI_AIMETADATA ) {
+			read_marker_extras( static_cast<const aiMetadata*>( entry.mData ), marker );
+		}
+	}
+}
+
+/* the markers of a model file, read from its node tree as the file has it: the loader for its
+   triangles (LoadModel()) flattens the tree into its meshes and leaves empty nodes out */
+const std::vector<ClumpMarker>& LoadClumpMarkers( const char *name, int frame ){
+	static std::map<ModelNameFrame, std::vector<ClumpMarker>> s_markers;
+	if ( const auto it = s_markers.find( ModelNameFrame{ name, frame } ); it != s_markers.end() ) {
+		return it->second;
+	}
+	std::vector<ClumpMarker>& markers = s_markers[ ModelNameFrame{ name, frame } ];
+
+	Assimp::Importer importer;
+	importer.SetIOHandler( new AssIOSystem );
+	importer.SetPropertyInteger( AI_CONFIG_IMPORT_GLOBAL_KEYFRAME, frame );
+	const aiScene *scene = importer.ReadFile( name, 0 );
+	if ( scene == nullptr || scene->mRootNode == nullptr ) {
+		return markers; /* InsertModel() has said why */
+	}
+
+	/* the same turn from Y up to Z up that LoadModel() gives aiProcess_PreTransformVertices */
+	const aiMatrix4x4 yUpToZUp( 1, 0, 0, 0,
+	                            0, 0, -1, 0,
+	                            0, 1, 0, 0,
+	                            0, 0, 0, 1 );
+	const auto traverse = [&]( const auto& self, const aiNode *node, const aiMatrix4x4& parent ) -> void {
+		const aiMatrix4x4 global = parent * node->mTransformation;
+		if ( node->mNumMeshes == 0 && string_equal_prefix( node->mName.C_Str(), c_clumpMarkerPrefix ) ) {
+			ClumpMarker& marker = markers.emplace_back();
+			marker.name = node->mName.C_Str();
+			marker.transform = Matrix4( global.a1, global.b1, global.c1, global.d1,
+			                            global.a2, global.b2, global.c2, global.d2,
+			                            global.a3, global.b3, global.c3, global.d3,
+			                            global.a4, global.b4, global.c4, global.d4 );
+			read_marker_extras( node->mMetaData, marker );
+		}
+		for ( unsigned n = 0; n < node->mNumChildren; ++n )
+		{
+			self( self, node->mChildren[ n ], global );
+		}
+	};
+	traverse( traverse, scene->mRootNode, yUpToZUp );
+	return markers;
+}
+
+/* a number for an entity's key: four decimals at most, no trailing zeros */
+CopiedString clump_number( double value ){
+	char text[ 64 ];
+	std::snprintf( text, sizeof( text ), "%.4f", value );
+	char *end = text + strlen( text );
+	while ( end[ -1 ] == '0' ) {
+		*--end = '\0';
+	}
+	if ( end[ -1 ] == '.' ) {
+		*--end = '\0';
+	}
+	return strEqual( text, "-0" ) ? CopiedString( "0" ) : CopiedString( text );
+}
+
+/* whether AddTriangleModels() places a misc_model: on the world, or on the brush entity it targets */
+bool misc_model_is_placed( const entity_t& e ){
+	const char *target = "";
+	e.read_keyvalue( target, "_target", "target" );
+	if ( strEmpty( target ) ) {
+		return true;
+	}
+	return std::any_of( entities.cbegin() + 1, entities.cend(), [target]( const entity_t& other ){
+		const char *name;
+		return ( !other.brushes.empty() || !other.patches.empty() )
+		    && other.read_keyvalue( name, "_targetname", "targetname" ) && strEqual( name, target );
+	} );
+}
+}
+
+void AddModelFoliageClumps(){
+	std::vector<entity_t> clumps;
+	for ( std::size_t i = 1; i < entities.size(); ++i )
+	{
+		const entity_t& e = entities[ i ];
+		const char *model;
+		if ( !e.classname_is( "misc_model" ) || !e.read_keyvalue( model, "model" ) || !misc_model_is_placed( e ) ) {
+			continue;
+		}
+		const std::vector<ClumpMarker>& markers = LoadClumpMarkers( model, e.intForKey( "_frame", "frame" ) );
+		if ( markers.empty() ) {
+			continue;
+		}
+
+		/* the transform InsertModel() gives the model's vertices, from the world's origin: a clump
+		   is a point entity, so it stays where the model is placed even on a brush entity */
+		const Matrix4 placed = ModelGetTransform( e );
+		for ( const ClumpMarker& marker : markers )
+		{
+			const Matrix4 transform = matrix4_multiplied_by_matrix4( placed, marker.transform );
+			const Vector3 origin = matrix4_transformed_point( transform, Vector3( 0 ) );
+			const std::array<double, 3> axes{ vector3_length( transform.x().vec3() ),
+			                                  vector3_length( transform.y().vec3() ),
+			                                  vector3_length( transform.z().vec3() ) };
+			const double radius = std::max( { axes[ 0 ], axes[ 1 ], axes[ 2 ] } );
+			if ( radius > std::min( { axes[ 0 ], axes[ 1 ], axes[ 2 ] } ) * 1.001 ) {
+				Sys_Warning( "misc_model %s: marker %s is scaled unevenly (%g %g %g); its radius is the largest, %g\n",
+				             model, marker.name.c_str(), axes[ 0 ], axes[ 1 ], axes[ 2 ], radius );
+			}
+			const double density = marker.density.value_or( 1 );
+			if ( !( radius > 0 ) || !( density > 0 ) ) {
+				Sys_Warning( "misc_model %s: marker %s: radius %g and density %g must be above 0; left out\n",
+				             model, marker.name.c_str(), radius, density );
+				continue;
+			}
+
+			entity_t& clump = clumps.emplace_back();
+			clump.mapEntityNum = e.mapEntityNum;
+			clump.setKeyValue( "classname", "foliage_clump" );
+			clump.setKeyValue( "origin", StringStream<96>( clump_number( origin[ 0 ] ), ' ', clump_number( origin[ 1 ] ), ' ', clump_number( origin[ 2 ] ) ) );
+			clump.setKeyValue( "radius", clump_number( radius ).c_str() );
+			if ( marker.density ) {
+				clump.setKeyValue( "density", clump_number( *marker.density ).c_str() );
+			}
+			if ( marker.color ) {
+				const auto& c = *marker.color;
+				clump.setKeyValue( "color", StringStream<96>( clump_number( c[ 0 ] ), ' ', clump_number( c[ 1 ] ), ' ', clump_number( c[ 2 ] ) ) );
+			}
+		}
+	}
+
+	if ( !clumps.empty() ) {
+		Sys_Printf( "%9zu foliage clumps from misc_model markers\n", clumps.size() );
+		for ( entity_t& clump : clumps )
+		{
+			entities.push_back( std::move( clump ) );
+		}
 	}
 }

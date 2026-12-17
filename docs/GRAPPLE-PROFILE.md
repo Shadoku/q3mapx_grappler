@@ -377,6 +377,32 @@ The keys are read in double precision, as the rule asks. A clump whose radius or
 not above 0 is left out, with a warning naming its origin. The BSP stage keeps the entity
 in the entity lump as any point entity; LIGHT reads it from there.
 
+### Markers in a `misc_model`
+
+A model can carry its own clumps, so that a tree is one `misc_model`: a node of the model's
+file with no mesh whose name starts `foliage_clump` (`foliage_clump_top`, ...) is a marker.
+The BSP stage writes a `foliage_clump` entity for each marker of each `misc_model` it places
+(on the world, or on the brush entity it targets), after the map's own entities, and the
+game and LIGHT take it as any other. The game reads a `misc_model`'s clumps from these
+entities alone, never from its file.
+
+| Key written | From |
+| --- | --- |
+| `origin` | the marker's place, through the nodes above it in the file and then exactly the transform the model's vertices take (the turn from Y up to Z up, `modelscale` or `modelscale_vec`, `angles` or `angle`, `origin`), from the world's origin even on a brush entity |
+| `radius` | the length of the marker's axes after the same transforms: a marker of scale 1 is a clump of radius 1 map unit, times its parents' and the `misc_model`'s scale. When the three differ, the largest, with a warning naming the model and the marker |
+| `density` | the node's glTF `extras` `density`, a number; left out when it has none, so the default 1 applies |
+| `color` | the node's glTF `extras` `color`, three numbers 0 to 1, written `r g b`; left out when it has none |
+
+Numbers are written with at most four decimals. A marker whose radius or density is not above
+0 is left out, with a warning naming the model and the marker. A marker is never drawn,
+solid or a shadow of its own; the model's meshes are placed as before. A map whose models
+have no markers compiles byte for byte as before. `-onlyents` reads the `.map` and the models
+again and writes the same entities. The markers are read from the file's node tree as
+assimp gives it before the loader flattens it, so a format that keeps named empty nodes
+(glTF, GLB) can carry them; assimp 5.3 keeps a glTF node's `extras` as its metadata.
+`tests/model_foliage_clumps.py` holds a GLB with markers under a moved, turned and scaled
+parent, placed by a turned and scaled `misc_model`, to its vertices' places.
+
 ### What LIGHT does
 
 Each clump has `max(1, round(density × 160 × (radius / 64)³))` leaves, each a flat diamond

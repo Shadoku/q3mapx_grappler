@@ -593,6 +593,7 @@ static void OnlyEnts( const char *filename ){
 	LoadMapFile( filename, false, false );
 	SetModelNumbers();
 	SetLightStyles();
+	AddModelFoliageClumps(); /* as the full stage writes them: the markers come from the models again */
 
 	if ( !save_cmdline.empty() ) {
 		entities[0].setKeyValue( "_q3map2_cmdline", save_cmdline.c_str() );
@@ -947,6 +948,9 @@ int BSPMain( Args& args ){
 
 	/* process world and submodels */
 	ProcessModels();
+
+	/* a misc_model's foliage clump markers become foliage_clump entities */
+	AddModelFoliageClumps();
 
 	/* set light styles from targetted light entities */
 	SetLightStyles();

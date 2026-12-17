@@ -358,6 +358,11 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/foliage-clumps)
     set_tests_properties(foliage_clumps PROPERTIES TIMEOUT 600)
+    add_test(NAME model_foliage_clumps COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/model_foliage_clumps.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/model-foliage-clumps)
+    set_tests_properties(model_foliage_clumps PROPERTIES TIMEOUT 300)
     add_test(NAME cli_numbers COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_numbers.py --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/cli-numbers)

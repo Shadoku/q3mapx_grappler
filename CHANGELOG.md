@@ -17,6 +17,12 @@ While the project is below 1.0, minor releases may change experimental interface
   the grid out). Dirt ignores them. `-nofoliageshadows` leaves them all out. Worldspawn's
   `_foliage_rule` records the rule, 1, when a clump is baked. Maps without `foliage_clump`
   entities are lit exactly as before.
+- [Foliage clump markers in a `misc_model`](docs/GRAPPLE-PROFILE.md#markers-in-a-misc_model):
+  the BSP stage writes a `foliage_clump` entity for each empty node of a placed model whose
+  name starts `foliage_clump`, at the node's place through the model's and the `misc_model`'s
+  transforms, its radius the node's scale (the largest axis, with a warning, when they
+  differ), its `density` and `color` from the node's glTF extras. `-onlyents` writes them
+  again. Maps whose models have no markers compile exactly as before.
 
 ## [0.7.0] - 2026-12-01
 
