@@ -37,7 +37,7 @@ geometric refinement may increase sampling. `lightmapSampleSize 0` inherits norm
 compile settings because an original per-patch density is not established here.
 Neither the adjacent MAP nor SRF is loaded for this extraction. A BSP-writing game
 profile and compiled BSP input are required; material replacement with `-wtf` is
-incompatible. The workbench patch recovery page exposes these controls.
+incompatible.
 
 ## Channel and rendering limits
 
@@ -101,10 +101,6 @@ decisions. Aggregate counts and MAP output remain complete. The existing 64 MiB
 inference-report limit also applies. MAP and report use the existing checked,
 staged publication with rollback; this does not add a two-file power-loss or
 concurrent-writer guarantee. Invalid options fail before publication.
-
-The [workbench patch page](WORKBENCH.md#patch-recovery) now exposes alpha/RGBA
-and native sampling controls, saves them in project/run snapshots and reviews
-native decisions separately from retained sources and inferred triangle grids.
 
 ## Verification
 

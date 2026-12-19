@@ -7,6 +7,18 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Changed
+
+- `-leaktest` exits with code 1 when the map leaks. It used to exit with code 0,
+  so a build script could not tell a leak from a finished BSP.
+
+### Removed
+
+- The Qt desktop workbench (`q3mapx-workbench`), its tests and its packaging.
+  Builds no longer need Qt, and releases contain only the `q3mapx` compiler.
+- The `Q3MAPX_BUILD_GUI` option and the `cli` preset; use `release` instead.
+- The `--cli-only` option of `tools/package_windows.py`.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added

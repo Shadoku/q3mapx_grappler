@@ -1,7 +1,6 @@
 """Stage tested release assets. SPDX-License-Identifier: GPL-3.0-or-later."""
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -44,13 +43,10 @@ def linux(output, version, sha):
     for item in ('README.md', 'CHANGELOG.md', 'VERSION', 'COPYING', 'GPL', 'LGPL', 'LICENSE', 'CONTRIBUTORS'):
         shutil.copy2(ROOT / item, package / item)
     shutil.copytree(ROOT / 'docs', package / 'docs')
-    env = os.environ.copy()
-    env['QT_QPA_PLATFORM'] = 'offscreen'
-    for product in ('q3mapx', 'q3mapx-workbench'):
-        result = subprocess.check_output([str(package / 'bin' / product), '--version'], env=env, text=True).strip()
-        if result != f'{product} {version}' and not result.startswith(f'{product} {version} (NRC '):
-            raise ValueError(f'Packaged version mismatch: {result}')
-    libraries = command('ldd', package / 'bin/q3mapx', package / 'bin/q3mapx-workbench')
+    result = subprocess.check_output([str(package / 'bin/q3mapx'), '--version'], text=True).strip()
+    if result != f'q3mapx {version}' and not result.startswith(f'q3mapx {version} (NRC '):
+        raise ValueError(f'Packaged version mismatch: {result}')
+    libraries = command('ldd', package / 'bin/q3mapx')
     if 'not found' in libraries:
         raise ValueError('Missing Linux runtime library')
     manifest = {'schema_version': 1, 'version': version, 'revision': sha,
@@ -78,11 +74,6 @@ def linux(output, version, sha):
     binary = extracted / name / 'bin/q3mapx'
     subprocess.run(['python3', str(ROOT / 'tests/integration.py'), '--compiler', str(binary),
                     '--work-dir', str(extracted / 'pipeline')], cwd=ROOT, check=True)
-    gui = extracted / name / 'bin/q3mapx-workbench'
-    subprocess.run([str(gui), '-platform', 'offscreen', '--state-dir', str(extracted / 'ui-state'),
-                    '--render-preview', str(extracted / 'workbench.png')], cwd=ROOT, env=env, check=True)
-    if (extracted / 'workbench.png').stat().st_size < 10000:
-        raise ValueError('Packaged workbench did not render its offscreen preview')
     subprocess.run(['git', 'archive', '--format=zip', f'--prefix=q3mapx-{version}/',
                     '-o', str(output / f'q3mapx-{version}-source.zip'), 'HEAD'], cwd=ROOT, check=True)
 

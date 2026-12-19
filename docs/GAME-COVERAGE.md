@@ -7,27 +7,22 @@ reference material for this work. It is not a q3mapx dependency.
 
 ## Initial audit
 
-At the start of this work q3mapx had nineteen compiler profiles, while the
-workbench offered only fourteen in its dropdown. The compiler now publishes
-all profiles and their supported workflows through `-games` (JSON schema 1).
-The workbench queries the selected compiler asynchronously, displays its actual
-profiles and format information, and checks the chosen workflow before staging
-input. `-help -game` remains available for a readable list.
+At the start of this work q3mapx had nineteen compiler profiles. The compiler
+now publishes all profiles and their supported workflows through `-games`
+(JSON schema 1). `-help -game` remains available for a readable list.
 
 The optional schema 1 `recovery_brush_orders` array advertises available MAP
 ordering policies per profile. Current writable profiles advertise `bsp` and
-`rebuild`; recovery-only profiles advertise `bsp`. The workbench accepts bounded,
-unique policy identifiers and treats an absent field in older catalogs as ordinary
-BSP order only. Native writing support alone does not imply the compiler has the
-new option. Unknown future policy identifiers do not enable a known policy.
+`rebuild`; recovery-only profiles advertise `bsp`. Clients should treat an absent field in
+older catalogs as ordinary BSP order only. Native writing support alone does not
+imply the compiler has the new option. Unknown future policy identifiers do not
+enable a known policy.
 
 Optional `recovery_detail_policies` and `recovery_group_policies` arrays advertise
 `legacy`/`cells` and `none`/`surfaces`, respectively. Writable profiles expose both
-choices; recovery-only readers expose the baseline policies. The same bounded,
-unique identifier validation applies to all three arrays. Missing inference
-fields default to legacy/none in the client; group support additionally requires
-advertised rebuild order. The workbench preserves unsupported saved selections
-and rejects their execution before creating a run directory.
+choices; recovery-only readers expose the baseline policies. Missing inference
+fields mean legacy/none; group support additionally requires advertised rebuild
+order.
 
 Profile names and aliases are case-insensitive. Useful aliases include `q3`,
 `ql`, `rtcw-sp`, `rtcw-mp`, `wolfet`, `stvef-sp`, `stvef-mp`, `jk2-sp`,
@@ -118,7 +113,7 @@ and light definitions are named with byte counts. Stored lightmaps/lightgrid are
 not reconstructed as source lights. MAP export always produces its report for
 these profiles, including the traditional `-convert -format map*` spelling.
 Native BSP compilation, rewriting and game-to-game BSP conversion fail before
-stage outputs are created; GUI catalog capabilities enforce the same boundary.
+stage outputs are created; the catalog capabilities advertise the same boundary.
 
 Ritual FTX textures are now read with checked dimensions/payload sizes and their
 RGBA channels preserved. This supplies real texture dimensions during recovery.

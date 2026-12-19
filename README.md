@@ -4,12 +4,12 @@
 [![Latest release](https://img.shields.io/github/v/release/themuffinator/q3mapx)](https://github.com/themuffinator/q3mapx/releases/latest)
 
 An independent, performance-focused continuation of the q3map2 compiler from
-[NetRadiant-custom (NRC)](https://github.com/Garux/netradiant-custom), with a native
-desktop workbench and the existing command-line workflow.
+[NetRadiant-custom (NRC)](https://github.com/Garux/netradiant-custom), keeping the
+existing command-line workflow.
 
 q3mapx is in active development, with persistent CPU jobs, optional OpenCL
-minimap acceleration, stronger input validation, improved BSP recovery, and a
-native Qt workbench. It starts from NRC revision `8216133` (latest at retrieval on
+minimap acceleration, stronger input validation and improved BSP recovery.
+It starts from NRC revision `8216133` (latest at retrieval on
 2026-09-29). See the [implementation plan](docs/PLAN.md) and [task log](docs/PROGRESS.md)
 for completed work, validation and remaining limits. Download tested binaries from
 [GitHub Releases](https://github.com/themuffinator/q3mapx/releases/latest) and see
@@ -17,13 +17,12 @@ the [changelog](CHANGELOG.md) for versioned release notes.
 
 The standalone CLI builds with CMake/Ninja; see [build instructions](docs/DEVELOPMENT.md).
 Release output is `build/release/bin/q3mapx` (`.exe` on Windows).
-The native GUI is `build/release/bin/q3mapx-workbench`; see the [workbench guide](docs/WORKBENCH.md).
 For Windows and Linux archives, dependencies, source and installation steps,
 see [release packaging](docs/RELEASE.md).
 
 The compiler provides checked, staged MAP/report and mesh output with
-companion rollback on publication errors, plus an asynchronous [BSP inspection page](docs/BSP-INSPECTION.md)
-in the workbench. See [export guarantees and limits](docs/DECOMPILATION.md).
+companion rollback on publication errors, plus bounded [BSP inspection](docs/BSP-INSPECTION.md).
+See [export guarantees and limits](docs/DECOMPILATION.md).
 BSP and shared buffer saves now also close and discard unfinished staging files
 on reported write failures; see [output safety](docs/OUTPUT-SAFETY.md).
 The new [`-bsp-evidence` command](docs/BSP-EVIDENCE.md) reports validated brush,
@@ -45,15 +44,13 @@ conditional missing-light proposals, with native tracing, bounded parallel work,
 material checks and withheld-texel validation. Optional [spotlight fitting](docs/SPOT-FITTING.md)
 also fits directions/cones and proposes retained or new target links.
 [Apply qualified reports during decompilation](docs/LIGHT-RECOVERY.md) to produce
-editable light entities and their target links. The [workbench light recovery page](docs/WORKBENCH.md#light-recovery)
-provides native fitting controls, scored proposal review and explicit report selection
-for MAP export. Unknown bake calibration, spatial proposal overlays and broader
-recovery accuracy remain open.
+editable light entities and their target links. Unknown bake calibration and
+broader recovery accuracy remain open.
 Optional [detail and group inference](docs/DECOMPILATION.md#group-inference-policy)
 can now export cell-supported detail flags and surface-supported `func_group`
 assemblies, with bounded work, rebuild-order protection and explicit uncertainty.
 The [geometry optimizer](docs/GEOMETRY-OPTIMIZATION.md) now provides bounded
-post-LIGHT triangle reduction and reports in CLI/workbench, initially for an
+post-LIGHT triangle reduction and reports in the CLI, initially for an
 explicit Quake3e OpenGL contract on eligible Quake III surfaces.
 The older local 0.3.0 archive remains historical evidence; current downloads are
 published through the [manual release workflow](docs/RELEASE.md#publishing-a-release).
@@ -80,27 +77,23 @@ See [decompilation options and limits](docs/DECOMPILATION.md). The traditional
 - [MAP brush, patch and entity validation](docs/MAP-INPUT.md), bounded iterative
   script includes, safe degenerate-side handling and preservation of previous
   geometry sidecars on source parse errors.
-- Indexed Raven lightgrid packing, bounded BSP inspection and a shared CLI/GUI
+- Indexed Raven lightgrid packing, bounded BSP inspection and a `-games`
   catalog of 25 profiles: 19 native writers and six recovery-only readers.
 - Decompilation with improved texture matching and UV reconstruction, preserved
   brush entities/origins/patches, Valve 220 output and a JSON recovery report.
 - [Retained original patch paint](docs/PATCH-SOURCE.md) and bounded
   [triangle-to-patch reconstruction](docs/TRIANGLE-PATCH-RECOVERY.md), with separate
   source/inference provenance, compiled alpha/RGBA policies and rebuild checks.
-  The [workbench patch page](docs/WORKBENCH.md#patch-recovery) provides saved
-  settings, capability checks and a bounded recovery report review.
 - [Multi-triangle UV fitting](docs/UV-RECOVERY.md) with seam/uncertainty diagnostics,
   precise full texture offsets and patch controls, bounded work and an explicit
   compatibility policy for previous texture recovery.
 - Native Alice, F.A.K.K.2, Allied Assault and early Quake III recovery; terrain
   meshes, retained model placements and inference of missing early face materials.
 - OBJ/ASE exports with parallel curve tessellation, preserved entity placement
-  and configurable detail, available from both CLI and workbench.
+  and configurable detail.
 - Conservative post-LIGHT triangle reduction with material/runtime guards,
   shared-index protection, deterministic jobs and separate BSP/report outputs.
-- Qt projects, quality presets, asynchronous queues, cancellation, searchable logs,
-  diagnostics, reports, build history, hardware discovery and light/dark themes.
-- Separate CLI, optional Qt-free and GPU-disabled builds, portable runtime/source
+- Optional GPU-disabled builds, portable runtime/source
   packaging, and asset-independent regression fixtures.
 - Experimental per-face/per-patch lightmap density with a maintained NRC editor
   integration, versioned MAP data and requested-spacing grid controls.

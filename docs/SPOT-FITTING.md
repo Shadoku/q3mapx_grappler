@@ -146,7 +146,7 @@ must name `target_link.targetname`; create the proposed marker only when its
 `bsp_entity` is null. Recompile and compare corresponding world samples before
 adopting the proposal. [`-decompile -light-proposals`](LIGHT-RECOVERY.md) now applies
 qualified reports, including their fixed-light dependencies, with source/score
-checks and protected target links. GUI accept/reject review remains open.
+checks and protected target links.
 
 ## Validation
 

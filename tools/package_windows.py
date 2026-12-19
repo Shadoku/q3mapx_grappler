@@ -1,4 +1,4 @@
-"""Create an auditable portable MinGW/Qt release under build/package.
+"""Create an auditable portable MinGW release under build/package.
 
 Uses the installed MSYS2 package database for DLL ownership and license notices.
 No system DLLs or GPU drivers are redistributed. SPDX-License-Identifier: GPL-3.0-or-later
@@ -86,7 +86,6 @@ def main():
     from release import read_version
     version=read_version(ROOT)
     parser.add_argument('--name',default=f'q3mapx-{version}-windows-x64')
-    parser.add_argument('--cli-only',action='store_true')
     parser.add_argument('--allow-dirty',action='store_true',help='Include current uncommitted source in a local development snapshot')
     parser.add_argument('--fetch-dependency-sources',action='store_true',help='Download exact MSYS2 source packages beside the portable archive')
     parser.add_argument('--source-index',type=Path,help='Use a saved MSYS2 source index instead of retrieving the current index')
@@ -102,28 +101,13 @@ def main():
     if status and not args.allow_dirty: parser.error('Commit the source first, or use --allow-dirty for a local development snapshot')
     epoch=int(os.environ.get('SOURCE_DATE_EPOCH',run(['git','show','-s','--format=%ct','HEAD']).strip()))
     env=os.environ.copy(); env['PATH']=str(prefix/'bin')+os.pathsep+env.get('PATH','')
-    for key in ('QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','QML2_IMPORT_PATH'): env.pop(key,None)
-    compiler=build/'bin/q3mapx.exe'; gui=build/'bin/q3mapx-workbench.exe'
-    if not compiler.is_file() or (not args.cli_only and not gui.is_file()): parser.error('Build the required release executables first')
+    compiler=build/'bin/q3mapx.exe'
+    if not compiler.is_file(): parser.error('Build the release executable first')
     check_version(compiler,'q3mapx',version,env)
-    if not args.cli_only: check_version(gui,'q3mapx-workbench',version,env)
     output.mkdir(parents=True)
     run([prefix/'bin/cmake.exe','--install',build,'--prefix',output],env=env)
     binary=output/'bin'
-    if args.cli_only and (binary/'q3mapx-workbench.exe').exists(): (binary/'q3mapx-workbench.exe').unlink()
     origins={}
-    if not args.cli_only:
-        deployed=run([prefix/'bin/windeployqt6.exe','--release','--no-translations','--no-opengl-sw',
-                      '--no-system-d3d-compiler','--no-system-dxc-compiler','--no-compiler-runtime','--no-patchqt',
-                      '--no-plugins','--dir',binary,binary/'q3mapx-workbench.exe'],env=env)
-        (output/'qt-deployment.log').write_text(deployed,encoding='utf-8')
-        plugin_root=Path(run([prefix/'bin/qtpaths6.exe','--query','QT_INSTALL_PLUGINS'],env=env).strip())
-        for name in ('platforms/qwindows.dll','platforms/qoffscreen.dll','styles/qmodernwindowsstyle.dll',
-                     'imageformats/qjpeg.dll','imageformats/qgif.dll','imageformats/qico.dll'):
-            source=plugin_root/name; target=binary/name
-            target.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(source,target)
-            origins[target.relative_to(output).as_posix()]=source
-        (binary/'qt.conf').write_text('[Paths]\nPlugins=.\n',encoding='utf-8')
 
     available={file.name.lower():file for file in (prefix/'bin').glob('*.dll')}
     system=Path(os.environ['SystemRoot'])/'System32'
@@ -218,9 +202,9 @@ def main():
     lines=['# Runtime credits and corresponding source','',
            'q3mapx is GPL-3.0-or-later. Its exact source is in `q3mapx-source.zip`.',
            'Runtime libraries are unmodified shared libraries from MSYS2. Their notices',
-           'are in `licenses/runtime`; Qt uses its open-source license terms. These DLLs',
-           'can be replaced with ABI-compatible builds. GPU drivers and Windows system',
-           'libraries are supplied by the operating system, not this package.','',
+           'are in `licenses/runtime`. These DLLs can be replaced with ABI-compatible',
+           'builds. GPU drivers and Windows system libraries are supplied by the',
+           'operating system, not this package.','',
            'This software is based in part on the work of the Independent JPEG Group.','',
            'The manifest records exact installed versions, file hashes and source packages.',
            'For offline redistribution, keep the downloaded `dependency-sources` folder',
