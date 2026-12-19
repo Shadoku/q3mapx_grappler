@@ -342,6 +342,16 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/grapple-profile)
     set_tests_properties(grapple_profile PROPERTIES TIMEOUT 180)
+    add_test(NAME leak COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/leak.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/leak)
+    set_tests_properties(leak PROPERTIES TIMEOUT 180)
+    add_test(NAME mod_directory COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/mod_directory.py
+        --compiler $<TARGET_FILE:q3mapx>
+        --work-dir ${CMAKE_BINARY_DIR}/tests/mod-directory)
+    set_tests_properties(mod_directory PROPERTIES TIMEOUT 180)
     add_test(NAME sun_share COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/sun_share.py
         --compiler $<TARGET_FILE:q3mapx>
