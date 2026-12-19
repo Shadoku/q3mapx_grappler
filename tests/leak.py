@@ -13,7 +13,7 @@ from integration import Bsp
 WALL = box((256, -272, 0), (272, 272, 256))
 
 
-def compile_map(exe, directory, options, leak):
+def compile_map(exe, directory, options, leak, status=0):
     """Compile the shared fixture, optionally without one outer wall; return its path and the log."""
     shutil.rmtree(directory, ignore_errors=True)
     source = create_fixture(directory)
@@ -26,8 +26,7 @@ def compile_map(exe, directory, options, leak):
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
     output = result.stdout.decode("utf-8", errors="replace")
     (directory / "bsp.log").write_text(output, encoding="utf-8")
-    # A crash must not pass for a reported leak.
-    assert result.returncode in (0, 1), f"exit {result.returncode}\n{output[-4000:]}"
+    assert result.returncode == status, f"exit {result.returncode}\n{output[-4000:]}"
     return source, output
 
 
@@ -50,7 +49,7 @@ def main():
     assert not source.with_suffix(".lin").exists(), "A sealed map wrote a leak file"
     Bsp(source.with_suffix(".bsp"))
 
-    source, output = compile_map(exe, root / "leaktest", ["-leaktest"], leak=True)
+    source, output = compile_map(exe, root / "leaktest", ["-leaktest"], leak=True, status=1)
     assert "MAP LEAKED, ABORTING LEAKTEST" in output, output[-4000:]
     assert not source.with_suffix(".bsp").exists(), "-leaktest wrote a BSP for a leaked map"
     points = leak_line(source)

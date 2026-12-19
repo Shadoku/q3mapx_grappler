@@ -7,6 +7,11 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Changed
+
+- `-leaktest` exits with code 1 when the map leaks. It used to exit with code 0,
+  so a build script could not tell a leak from a finished BSP.
+
 ### Removed
 
 - The Qt desktop workbench (`q3mapx-workbench`), its tests and its packaging.
