@@ -3,15 +3,13 @@
 ## Portable Windows build
 
 Extract the complete `q3mapx-0.4.0-windows-x64.zip` folder, then run
-`bin/q3mapx-workbench.exe` or `bin/q3mapx.exe -help`. Keep the DLLs, Qt plugins,
-`qt.conf`, documentation and license notices with the executables. The package
+`bin/q3mapx.exe -help`. Keep the DLLs, documentation and license notices with
+the executable. The package
 does not require MSYS2 on PATH and does not install services or change the system.
 User GPU drivers supply optional OpenCL support; no GPU SDK is needed. CPU
 compilation and minimaps remain available without a compatible GPU runtime.
 
-The workbench discovers the sibling compiler. Select a game root containing the
-appropriate game assets, a MAP/BSP source and an output directory. See the
-[workbench guide](WORKBENCH.md), [decompilation guide](DECOMPILATION.md), and
+See the [decompilation guide](DECOMPILATION.md) and
 [performance/options reference](PERFORMANCE.md). No game assets are included.
 
 ## Linux build
@@ -20,11 +18,11 @@ Download `q3mapx-0.4.0-ubuntu-24.04-x64.tar.gz` from
 [GitHub Releases](https://github.com/themuffinator/q3mapx/releases/latest).
 This archive is built on Ubuntu 24.04 x64 and uses system libraries. On that
 release of Ubuntu, install the runtime dependencies, extract the archive and
-run `bin/q3mapx-workbench` or `bin/q3mapx -help`:
+run `bin/q3mapx -help`:
 
 ```sh
 sudo apt-get install libglib2.0-0t64 libxml2 libassimp5 libpng16-16t64 \
-  libjpeg-turbo8 zlib1g libqt6widgets6 libqt6gui6 libqt6core6t64
+  libjpeg-turbo8 zlib1g
 ```
 
 Other Linux distributions can build from source using the existing CMake presets.
@@ -33,8 +31,8 @@ archives include documentation, project licences and a runtime manifest.
 
 ## Versions and changelog
 
-[`VERSION`](../VERSION) is the single version source for CMake, the CLI,
-workbench and packaging. Use numeric `MAJOR.MINOR.PATCH` versions with matching
+[`VERSION`](../VERSION) is the single version source for CMake, the CLI
+and packaging. Use numeric `MAJOR.MINOR.PATCH` versions with matching
 `vMAJOR.MINOR.PATCH` Git tags. While below 1.0, minor releases may change
 experimental interfaces; patch releases are compatible fixes.
 
@@ -72,10 +70,9 @@ gh workflow run release.yml --ref main -f version=0.4.0 -F publish=true
 ```
 
 The workflow pins one source commit, runs the complete `release` CTest suite on
-Windows and Ubuntu, packages both builds and exercises their packaged CLI/Qt
+Windows and Ubuntu, packages both builds and exercises their packaged CLI
 runtimes. Windows smoke tests remove development DLL paths. Linux smoke tests
-use the extracted archive. Offscreen previews come from Qt itself; no desktop
-capture or input automation is used. No installed game assets are required.
+use the extracted archive. No installed game assets are required.
 Hardware-specific OpenCL checks can skip when hosted runners have no GPU.
 
 Only the publication jobs can write repository contents. After both platforms
@@ -138,27 +135,26 @@ Build and test the release preset, commit its source, then run from the project:
 
 ```powershell
 python tools/package_windows.py --msys-root C:/msys64 --fetch-dependency-sources
-python tests/package_smoke.py --package-dir build/package/q3mapx-0.4.0-windows-x64 --work-dir build/package-validation-release --workbench-test build/release/bin/workbench_test.exe
+python tests/package_smoke.py --package-dir build/package/q3mapx-0.4.0-windows-x64 --work-dir build/package-validation-release
 ```
 
-The packager requires Python 3.9+, the configured MinGW toolchain, CMake,
-`objdump`, `qtpaths6` and `windeployqt6`. `--build-dir` selects a different build;
-`--cli-only` omits the workbench. The toolchain is MSYS2's UCRT64 (`--prefix ucrt64`,
+The packager requires Python 3.9+, the configured MinGW toolchain, CMake
+and `objdump`. `--build-dir` selects a different build.
+The toolchain is MSYS2's UCRT64 (`--prefix ucrt64`,
 the default), which the release workflow builds with; `--prefix mingw64` remains for
 an older MINGW64 installation. Output always stays under
 `build/package/`. Existing package directories are rejected rather than overwritten.
 Use `--name` for another artifact name. `--allow-dirty` explicitly labels a local
 development snapshot and includes its current source; release packages should use
 a clean committed source tree. Before creating the output directory, the script
-checks that the CLI and workbench report the source tree's release version.
+checks that the CLI reports the source tree's release version.
 
 Packaging retrieves the MSYS2 source archive index to select the exact installed
 version and compression format. For offline use, pass `--source-index` with a
 previously saved index; downloading dependency archives still requires network
 access unless those exact archives are already in `dependency-sources/`.
 
-The script installs the project, deploys unmodified Qt libraries and selected
-plugins, recursively resolves PE imports, and fails for missing dependencies or
+The script installs the project, recursively resolves PE imports, and fails for missing dependencies or
 license notices. Windows system libraries and OpenCL drivers are not copied.
 It writes:
 
@@ -172,8 +168,7 @@ It writes:
 
 Keep the dependency source archives available alongside any distributed binary
 archive. The manifest records their hashes when downloaded. Runtime libraries
-remain dynamically linked and replaceable with ABI-compatible builds. Qt is not
-patched; `qt.conf` makes plugin lookup relative to the application. This software
+remain dynamically linked and replaceable with ABI-compatible builds. This software
 is based in part on the work of the Independent JPEG Group.
 
 Archive member ordering and timestamps are fixed using the source commit time
@@ -183,9 +178,9 @@ change executable/archive hashes; this is a reproducible packaging procedure,
 not a claim of bit-identical cross-toolchain builds.
 
 The smoke harness verifies recorded file hashes and runs full compile/recovery,
-CPU/GPU minimap and lighting checks, the Qt queue integration and direct offscreen widget
-rendering with development dependency directories removed from PATH. It retains
-logs, a GUI preview and `validation.json` in the selected project-local work folder.
+CPU/GPU minimap and lighting checks
+with development dependency directories removed from PATH. It retains
+logs and `validation.json` in the selected project-local work folder.
 It also covers all native writers, the new recovery families, curved mesh exports,
 Raven compatibility/packing, bounded native inspection and concurrent fatal exits
 using generated inputs.

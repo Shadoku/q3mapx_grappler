@@ -83,11 +83,6 @@ override and supporting BSP surfaces. Up to 10,000 records and 64 surface IDs pe
 record are retained; omitted counts are explicit. Full recovered controls remain
 in the MAP. These source IDs identify the capture context, not reconstructed groups.
 
-The [workbench patch page](WORKBENCH.md#patch-recovery) exposes source/automatic
-recovery and shows individual retained primitives/settings separately from fitted
-geometry and compiled native colors. It reads the report's binding claim, not the
-archive itself. Older aggregate reports remain readable.
-
 ## Verification
 
 ```sh

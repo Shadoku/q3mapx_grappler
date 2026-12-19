@@ -232,7 +232,7 @@ def main():
                                     'triangle_reference_map_parity':bool(reference),
                                     'uv_counts':summaries['consensus']['counts']})
         # Invalid requests fail before publication. The default also works in
-        # the workbench's ordinary decompile command without a new required flag.
+        # an ordinary decompile command without a new required flag.
         output = directory/'option-check.map'; output.write_bytes(b'previous map')
         report = Path(str(output)+'.recovery.json'); report.write_bytes(b'previous report')
         for opts in (['-uv-policy','bad'], ['-uv-policy','consensus','-fast'], ['-uv-policy','triangle','-format','obj']):

@@ -116,13 +116,11 @@ The optional [engine harness](../tests/renderer/patch_source_render.py) accepts
 It uses registered engine screenshots, windowed SDL offscreen and disabled
 input/network. The initial fitter's flat and curved neutral-material scenes
 matched pixel-for-pixel. The connectivity extension is qualified by native data
-and workbench comparisons; those engine captures have not been repeated for it.
+comparisons; those engine captures have not been repeated for it.
 See [initial platforms and evidence](validation/patch-reconstruction.json) and
 [topology/source-review validation](validation/patch-recovery-topology.json).
 
 These checks do not prove identical author grouping, normals, inherited settings,
 lightmap atlases, arbitrary shader lighting, dynamic effects or runtime LOD seams.
 Finer geometry refinement or different compiler/material settings can change a
-rebuild. The [workbench patch page](WORKBENCH.md#patch-recovery) now provides
-policy/budget controls and report review. Spatial overlays and broader engine/game
-qualification remain separate work. Original MAP files remain the authoritative source.
+rebuild. Broader engine/game qualification remains separate work. Original MAP files remain the authoritative source.

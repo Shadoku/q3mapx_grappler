@@ -6,8 +6,8 @@
 [M10](PLAN.md#m10--geometry-optimization-without-presentation-changes). It removes
 redundant interior vertices and retriangulates their incident faces. It is a
 library with independent tests. The subsequent [native optimizer](GEOMETRY-OPTIMIZATION.md)
-now uses it through an explicit Quake3e OpenGL material/format contract in the CLI
-and workbench. The mathematical contract below is a prerequisite for that adapter,
+now uses it through an explicit Quake3e OpenGL material/format contract in the CLI.
+The mathematical contract below is a prerequisite for that adapter,
 not a standalone claim of renderer equivalence. Ordinary compilation stays unchanged.
 
 The inherited meta stage already deduplicates and groups compatible triangles.
@@ -141,7 +141,7 @@ but that alone does not approve their complete rendering behavior.
 
 The subsequent [post-LIGHT native adapter](GEOMETRY-OPTIMIZATION.md) supplies
 bounded material inventory, explicit eligibility/rejection reasons, index-only
-publication, native preservation tests, worker parity and CLI/workbench workflows.
+publication, native preservation tests, worker parity and CLI workflows.
 It targets Quake3e OpenGL and requires authored `nomarks` and `nodlight`; it does
 not qualify the original renderer's specialized iterators. Its independent render
 matrix and corrected fixture are recorded separately. Other orientations,

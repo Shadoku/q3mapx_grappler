@@ -5,8 +5,8 @@
 These are two planned compiler options, separate from decompiler inference.
 They are not implemented by the existing `-vis -reproducible`, `-merge`,
 `-mergeportals`, `-hint` or meta-surface processing options. Audit and measure those
-existing paths as baselines before adding new behavior. CLI and workbench will use
-the same analysis/results, with explicit enablement, deterministic decisions,
+existing paths as baselines before adding new behavior. The CLI will use
+explicit enablement, deterministic decisions,
 regional exclusions, bounded effort and a report explaining accepted/rejected edits.
 
 The [VIS foundation audit](VIS.md) now repairs directional flags, merge bounds and
@@ -127,7 +127,7 @@ cases instead of enabling a speculative transformation for every game profile.
 The [exact planar reduction core](PLANAR-REDUCTION.md) now removes compatible
 interior fan vertices with bounded effort, stable edit history and independent
 rational checks. The [post-LIGHT native optimizer](GEOMETRY-OPTIMIZATION.md) now
-adds bounded shader analysis, index-only IBSP46 publication and CLI/workbench
+adds bounded shader analysis, index-only IBSP46 publication and CLI
 workflows for an explicit Quake3e OpenGL profile. Eligible opaque horizontal
 world surfaces must already disable marks/dynamic lights and have constant native
 colors/normals and exact affine UVs. The corrected generated grid reaches 512 →
@@ -211,7 +211,7 @@ deduplication and meta-surface processing in
    adversarial fixtures. Establish correctness and performance baselines for the
    current compiler, including existing merge/meta options.
 2. Deliver VIS inefficiency diagnostics and triangle opportunity reports, with
-   workbench region selection and a CLI-only workflow.
+   region selection in a CLI workflow.
 3. Implement conservative VIS graph changes and strictly equivalent triangle
    reductions as separate task commits, with independently selectable options.
 4. Develop full-build structural/detail optimization and more complex surface

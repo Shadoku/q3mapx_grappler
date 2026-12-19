@@ -1,7 +1,7 @@
 # Conservative BSP triangle reduction
 
 Development builds after 0.3.0 provide a post-LIGHT triangle optimizer in the
-CLI and workbench. It removes redundant interior vertices from eligible planar
+CLI. It removes redundant interior vertices from eligible planar
 surfaces without changing their vertex records or boundaries. The initial
 renderer profile is **Quake3e OpenGL**, with Quake III IBSP46 input. Other engines,
 renderers and native formats are not qualified for publication.
@@ -11,7 +11,7 @@ surfaces. Engine counters confirm 368 fewer submitted triangles at every tested
 view. Vertex count and BSP size are unchanged. These are synthetic triangle-count
 results, not a measured frame-time, compile-time or memory improvement.
 
-## CLI and workbench
+## CLI
 
 Analyze a final baked BSP using the matching game's shader assets:
 
@@ -37,13 +37,6 @@ Optional controls:
 | `-exclude-surface N` | Protect an original surface ID. Repeat for additional IDs. |
 | `-max-work N` | Bound mapping/core analysis work to 1–1,000,000,000 units; default 50,000,000. This is an operation budget, not a time estimate. |
 | `-report file.json` | Override the default source basename plus `.geometry.json`. |
-
-In the workbench choose **Analyze geometry · Quake3e GL** or **Optimize geometry ·
-Quake3e GL**. Both require advertised compiler/profile support. The queue stages
-the input in a new run folder and retains the command, logs, project snapshot and
-`geometry.json`. Optimization also writes `<basename>.optimized.bsp`. Reports are
-available under **Reports & profiles**. Per-surface/shader exclusions and a custom
-work budget currently use the CLI; interactive region review remains planned.
 
 ## Eligibility and preservation
 
@@ -158,8 +151,7 @@ The native tests compare every BSP byte outside the allowed fields/slots, protec
 index sequences, source preservation, boundary edges, one/four-worker parity,
 idempotence and real loader acceptance. Material/native mutations, shared indices,
 renderer selection, oversized loose/packed scripts and publication/work-limit
-failures have explicit controls. Workbench tests run both workflows through the
-real compiler and check unavailable capabilities before staging.
+failures have explicit controls.
 
 Optional renderer validation requires an external Quake3e source/build and lawful
 Quake III assets, not distributed with q3mapx:
