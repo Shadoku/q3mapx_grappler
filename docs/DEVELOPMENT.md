@@ -21,7 +21,7 @@ rendered meshes, mapped visibility and ordinary native bytes. See
 ## Build policy
 
 Requires CMake 3.25+, Ninja, a C++20 compiler, pkg-config, GLib, libxml2, Assimp,
-libpng, libjpeg, and zlib. Qt 6.4+ Core/Gui/Widgets builds the desktop workbench. No game
+libpng, libjpeg, and zlib. No game
 assets are needed to build the compiler. Windows GCC/MinGW and Linux GCC are
 validated toolchains; MSVC is not yet validated against inherited constructs.
 
@@ -31,7 +31,7 @@ On Windows, install the following from an MSYS2 UCRT64 shell if not already pres
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
   mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-glib2 \
   mingw-w64-ucrt-x86_64-libxml2 mingw-w64-ucrt-x86_64-assimp mingw-w64-ucrt-x86_64-libpng \
-  mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-qt6-base
+  mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib
 ```
 
 Then, from the repository in PowerShell (adjust the MSYS2 path if needed):
@@ -48,18 +48,14 @@ The MSYS2 DLL directory must remain on PATH when running unbundled development
 executables. The project does not change persistent environment settings.
 
 On Debian/Ubuntu, install `build-essential cmake ninja-build pkg-config libglib2.0-dev
-libxml2-dev libassimp-dev libpng-dev libjpeg-dev zlib1g-dev qt6-base-dev` and use the same CMake
-commands. The executable is `build/release/bin/q3mapx`.
-
-The GUI executable is `build/release/bin/q3mapx-workbench`. Use
-the `cli` configure/build/test preset (or `-DQ3MAPX_BUILD_GUI=OFF`) for a Qt-free
-CLI-only build. See [workbench usage](WORKBENCH.md) and [packaging](RELEASE.md).
+libxml2-dev libassimp-dev libpng-dev libjpeg-dev zlib1g-dev` and use the same CMake
+commands. The executable is `build/release/bin/q3mapx`. See [packaging](RELEASE.md).
 
 `debug` and `profile` presets provide debug and optimized-with-symbols builds.
 Optional `-DQ3MAPX_ENABLE_LTO=ON` enables release IPO after a compiler capability
 check; `-DQ3MAPX_ENABLE_SANITIZERS=ON` enables ASan/UBSan on supporting GCC/Clang
 toolchains, including support libraries and test targets. The `sanitized` preset
-targets Linux GCC/Clang, disables GUI/GPU code and fails on sanitizer diagnostics.
+targets Linux GCC/Clang, disables GPU code and fails on sanitizer diagnostics.
 Its leak detector is disabled because the inherited CLI intentionally retains many
 process-lifetime compiler allocations; address and undefined-behavior checks stay
 enabled. MinGW/MSVC sanitizer configurations are rejected explicitly. Baseline
@@ -93,7 +89,6 @@ write test output into a real game installation or reference asset directory.
 4. Decompile and recompile fixtures; compare semantic invariants.
 5. Test malformed BSP lengths and cross-references.
 6. Check scheduling and GPU parity at varied thread/backend settings.
-7. Check GUI project serialization, command arguments, queues, and process failures.
 
 `index_validation` compares first invalid references with an independent ordered
 scan over exhaustive boundary slices and seeded random overlaps. It also verifies
@@ -144,7 +139,7 @@ use only an engine-registered screenshot path; never substitute OS capture.
 
 ## Native Radiant authoring validation
 
-The optional native NRC authoring build is separate from the compiler/workbench
+The optional native NRC authoring build is separate from the compiler
 CMake build. See [Radiant authoring](RADIANT-AUTHORING.md#prepare-and-build-the-companion-editor)
 for the pinned patch, hash-checked preparation and native harness commands.
 `surface_density` is part of ordinary CTest and exercises the real compiler
@@ -235,7 +230,7 @@ Add `-profile output.json` before any stage to save schema-versioned pass names,
 item counts, actual worker counts, batch sizes, execution time, setup-inclusive
 time, process time, and exit status. Profiles are currently written on normal
 stage return, including nonzero returns; legacy fatal `Error()` exits do not write
-one. The GUI must use the child process exit code as the authoritative result.
+one. Callers must use the process exit code as the authoritative result.
 
 ```sh
 q3mapx -threads auto -profile light-profile.json -light -fast map.bsp
@@ -246,15 +241,7 @@ q3mapx -threads auto -profile light-profile.json -light -fast map.bsp
 `ctest --test-dir build/release -R game_profiles --output-on-failure` exercises
 every catalogued native writer through BSP, VIS, LIGHT, recovery, recompilation
 and a minimap. It also checks aliases, native headers and unknown-profile output
-protection. `game_catalog` checks the Qt catalog client; `workbench_window`
-starts a complete build through the real window's action, offscreen without
-mouse or keyboard events. Both GUI tests use isolated project-local state.
-`workbench_devices` runs the real compiler's inventory and controlled child
-processes for output limits, invalid replies, timeouts and cancellation. It
-writes `native-devices.json` and `checks.json` under `tests/workbench-devices`
-inside the build directory. The window test also uses this fixture executable
-for repeatable device selection and cancellation, with direct widget painting
-under `tests/workbench/window-state`; neither test needs a physical GPU.
+protection.
 
 The generated CTest fixtures remain independent of game installations. Additional
 native-map evidence can be collected from user-owned PK3 archives:
@@ -325,24 +312,6 @@ have separate controls. Each build writes `tests/recovery-groups/validation.json
 The [round's validation record](validation/recovery-groups.json) also compares the
 preserved preceding executable: 39 default MAPs are byte-identical, while three
 fast sloped outputs intentionally change and rebuild with corrected planes.
-
-Workbench recovery checks cover saved/legacy brush-order settings, malformed
-project/catalog fields, the real decompile job/report and run snapshot, and
-absence of recovery arguments from other workflows. The offscreen window test
-exercises compatible/native-only profiles, retained incompatible selections,
-menu-action rejection before staging and direct QWidget rendering of the Recovery
-tab at 1380×920 and 1024×720 in both themes. No OS capture or input injection is used.
-
-The same workbench tests now cover optional detail/group policies and independent
-work budgets, strict JSON validation and migration defaults. The real queue recovers
-two labelled assemblies and verifies the compiler report and saved run snapshot.
-Window actions check native and older-compiler rejection, retained choices,
-automatic rebuild-order selection, saved budget edits, command preview, and no
-directory creation on rejection. Compact/full renders cover collapsed/expanded
-limits; explicit widget-height checks prevent dropdown text from disappearing
-when the expanded section needs scrolling. Capability tests validate all three
-optional policy arrays and grouping's rebuild-order dependency. See
-[the validation record](validation/workbench-inference-controls.json).
 
 `portal_graph` exercises bounded PRT syntax, complete records, finite coordinates,
 indices, self-edges, winding/byte/point limits, every record truncation and a
@@ -471,8 +440,7 @@ shader eligibility or validate a BSP rewrite; see [the core guide](PLANAR-REDUCT
 `quake3_materials` and `geometry_optimize` add bounded shader parsing, native
 eligibility and index-only publication controls. The latter builds ambient and
 point-lit grids, checks complete native preservation, one/four-worker parity,
-shared-index allocation and transactional failures. `workbench`, `workbench_window`
-and `game_catalog` cover the native queue paths and advertised capabilities.
+shared-index allocation and transactional failures.
 The optional `tests/renderer/geometry_render.py` uses lawful external assets and
 Quake3e OpenGL with SDL offscreen, engine screenshots and disabled input devices.
 It is not part of ordinary CTest; see [reproduction and evidence](GEOMETRY-OPTIMIZATION.md).
@@ -521,7 +489,7 @@ python tests/cli_numbers.py --compiler build/release/bin/q3mapx --reference /pat
 Use `.exe` on Windows and the matching Linux/sanitizer build directory.
 `--reference` runs only valid cases through the preceding binary, comparing
 equivalent numeric spellings with current results. The normal CTest needs no
-reference binary, assets or GUI and has a 300-second timeout. Per-command logs
+reference binary or assets and has a 300-second timeout. Per-command logs
 and `results.json` remain in the test directory. Keep the existing `cli_options`
 VIS/profile checks alongside this matrix. See [accepted syntax](CLI-INPUT.md)
 and [validation evidence](validation/cli-numbers.json).
@@ -855,36 +823,6 @@ separate validation. See [the export contract](LIGHT-RECOVERY.md) and
 [validation evidence](validation/light-recovery.json). No renderer or user-input
 control is needed for these tests.
 
-## Workbench light recovery
-
-`workbench_lights` runs the real Qt window against native point, spot and Qfusion
-sRGB fixtures. Hidden light entities are stripped and source MAP/SRF files are
-poisoned. Direct widget actions submit fitting jobs, review reports, select exact
-report bytes and decompile through the queue. The Python harness then runs
-independent BSP/VIS/LIGHT rebuilds and compares corresponding world observations
-with the source bake and the fit's predictions.
-
-```sh
-ctest --test-dir build/release -R '^(workbench_lights|game_catalog|workbench|workbench_window|workbench_preview|workbench_devices|workbench_inspector|game_profiles)$' --output-on-failure -j 2
-python tests/workbench_lights.py --test build/release/bin/workbench_lights_test --compiler build/release/bin/q3mapx --work-dir build/release/tests/workbench-lights
-```
-
-Use `.exe` for both binaries on Windows. The new group has a 1800-second timeout
-and needs Qt Widgets; `QT_QPA_PLATFORM=offscreen` is set by the harness. All inputs,
-state, snapshots, PNGs and outputs remain in the requested test folder. The window
-is painted directly into QImages, without OS capture or input injection. Tests
-also cover precision-preserving settings, old compiler/menu guards, pinning before
-directory creation, source/game mismatch, malformed/deep/oversized JSON, unavailable
-scores, selection stability, stale replies and native process cancellation.
-
-For address/undefined checks, enable `Q3MAPX_BUILD_GUI=ON` in a Linux sanitizer
-build, build `q3mapx` and `workbench_lights_test`, then run only `workbench_lights`.
-This is a local override; the standard sanitizer preset remains Qt-free. Retain
-its Debug `-g -O1`, assertions and established `ASAN_OPTIONS=detect_leaks=0`
-configuration. Record which targets and groups were actually tested rather than
-claiming a complete sanitizer run. [Validation evidence](validation/workbench-light-recovery.json)
-records final binaries, sources, logs and independent rebuild results.
-
 ## LIGHT source loading
 
 ```sh
@@ -949,34 +887,7 @@ axes. `patch_reconstruction` also rebuilds and relights archive-free Q3/JA examp
 of each newly supported field, comparing oriented XYZ/ST/requested-color samples.
 Malformed interior diagonals, holes, unused samples and exhausted work remain
 rejections. `patch_source` checks individual restored settings in the JSON against
-the source primitives; `workbench_patches` covers those rows, malformed metadata
-and compatibility with older aggregate reports.
-
-## Workbench patch recovery
-
-`workbench_patches` runs ten Quake III/Jedi Academy scenes through the real Qt
-window and compiler queue: retained sources, archive-free fitting, ordinary
-native colors and both automatic paths. Adjacent MAP/SRF files are poisoned.
-After review, the Python harness independently rebuilds and relights each MAP,
-comparing oriented triangle positions, UVs and requested compiled color bytes.
-
-```sh
-ctest --test-dir build/release -R '^(workbench_patches|workbench_lights|game_catalog|workbench|workbench_window|workbench_preview|game_profiles)$' --output-on-failure -j 2
-python tests/workbench_patches.py --test build/release/bin/workbench_patches_test --compiler build/release/bin/q3mapx --work-dir build/release/tests/workbench-patches
-```
-
-Use `.exe` on Windows. The harness sets `QT_QPA_PLATFORM=offscreen`; it paints
-owned widget trees into images without OS capture or input injection. Cases
-check project/snapshot persistence, default compatibility, older compiler and
-read-only profile guards, malformed/oversized/truncated JSON, cancellation,
-supersession, a 20,000-row review and compact/full layouts in both themes.
-Native source and shader assets remain independent copies in the test folder.
-
-For sanitizers, enable the established local `Q3MAPX_BUILD_GUI=ON` override and
-build the targets needed for the selected groups. Keep Debug assertions and the
-existing `ASAN_OPTIONS=detect_leaks=0` configuration. The ordinary sanitizer
-preset remains Qt-free. [Recorded evidence](validation/workbench-patch-recovery.json)
-identifies tested binaries, groups, cases, logs and widget previews.
+the source primitives.
 
 ## Task commits
 

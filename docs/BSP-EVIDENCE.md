@@ -26,8 +26,8 @@ geometric interfaces](CELL-ADJACENCY.md) without recovering original PRT metadat
 Supplying `-portals matching.prt` adds
 [regional portal diagnostics](PORTAL-ANALYSIS.md), including adjacency, shape,
 protected flags, traversal-cost bounds and stored-PVS world triangle costs.
-These findings guide investigation; they do not establish safe edits. Workbench
-overlays and automatic compiler transformations remain planned.
+These findings guide investigation; they do not establish safe edits. Automatic
+compiler transformations remain planned.
 
 Optional `-lighting` adds [bounded baked-lighting observations](LIGHTING-EVIDENCE.md)
 from internal atlas, vertex/control and grid records. Encoded colors and styles

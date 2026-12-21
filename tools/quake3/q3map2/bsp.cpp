@@ -305,7 +305,8 @@ static void ProcessWorldModel( entity_t& e ){
 		Leak_feedback( tree );
 		if ( leaktest ) {
 			Sys_FPrintf( SYS_WRN, "--- MAP LEAKED, ABORTING LEAKTEST ---\n" );
-			exit( 0 );
+			/* a build script must be able to tell a leak from a finished BSP */
+			exit( 1 );
 		}
 	}
 

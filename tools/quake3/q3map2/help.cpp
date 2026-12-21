@@ -104,7 +104,7 @@ static void HelpBsp()
 		{ "-globalflag <surfaceparm>", "Add surface flag to every bsp shader. Reusable, e.g. -globalflag slick -globalflag nodamage." },
 		{ "-keeplights", "Keep light entities in the BSP file after compile" },
 		{ "-keepmodels", "Keep misc_model entities in the BSP file after compile" },
-		{ "-leaktest", "Abort if a leak was found" },
+		{ "-leaktest", "Abort with exit code 1 if a leak was found" },
 		{ "-maxarea", "Use Max Area face surface generation" },
 		{ "-meta", "Combine adjacent triangles of the same texture to surfaces (ALWAYS USE THIS)" },
 		{ "-metaadequatescore <N>", "Adequate score for adding triangles to meta surfaces" },

@@ -11,7 +11,7 @@ author's original lights or recover unknown bake settings. The command writes
 only its checked JSON report. Separate [spotlight fitting](SPOT-FITTING.md) now
 proposes directions, cones and target links. Qualified reports can be
 [applied to a recovered MAP](LIGHT-RECOVERY.md) through `-decompile -light-proposals`.
-Calibration and workbench review remain open.
+Calibration remains open.
 
 ## Running a fit
 

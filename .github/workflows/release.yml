@@ -64,7 +64,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config libglib2.0-dev libxml2-dev libassimp-dev libpng-dev libjpeg-dev zlib1g-dev qt6-base-dev
+          sudo apt-get install -y ninja-build pkg-config libglib2.0-dev libxml2-dev libassimp-dev libpng-dev libjpeg-dev zlib1g-dev
       - name: Build
         run: |
           cmake --preset release
@@ -89,7 +89,6 @@ jobs:
           path: |
             build/release/Testing/Temporary/
             build/release/release-tests.xml
-            build/package-validation-linux/workbench.png
           retention-days: 14
 
   windows:
@@ -108,12 +107,12 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-glib2 mingw-w64-ucrt-x86_64-libxml2 mingw-w64-ucrt-x86_64-assimp mingw-w64-ucrt-x86_64-libpng mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-qt6-base
+          install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-glib2 mingw-w64-ucrt-x86_64-libxml2 mingw-w64-ucrt-x86_64-assimp mingw-w64-ucrt-x86_64-libpng mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-python
       - name: Verify packaging tools
         run: |
           set -euo pipefail
           git --version
-          command -v python cmake objdump qtpaths6 windeployqt6
+          command -v python cmake objdump
       - name: Build
         run: |
           cmake --preset release
@@ -126,7 +125,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          python tests/package_smoke.py --package-dir "build/package/q3mapx-$RELEASE_VERSION-windows-x64" --work-dir build/package-validation-release --workbench-test build/release/bin/workbench_test.exe
+          python tests/package_smoke.py --package-dir "build/package/q3mapx-$RELEASE_VERSION-windows-x64" --work-dir build/package-validation-release
           python tools/package_release.py windows
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -145,7 +144,6 @@ jobs:
             build/release/release-tests.xml
             build/package-validation-release/validation.json
             build/package-validation-release/*.log
-            build/package-validation-release/workbench.png
           retention-days: 14
 
   assemble:

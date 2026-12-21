@@ -7,12 +7,6 @@ in `libs/` and `include/`. Build it as the `q3mapx` executable. Preserve legacy
 command syntax while adding explicitly named q3mapx options. Avoid a wholesale
 directory rename so upstream changes remain reviewable.
 
-The Qt 6 workbench is a separate executable. It launches the compiler using
-QProcess with an argument list and observes its output/exit status. This boundary
-isolates the legacy compiler's global state and fatal-exit paths from the GUI,
-keeps CLI installations lightweight, and permits cancellation without freezing
-the application. Persist projects as versioned JSON, not shell scripts.
-
 ## CPU execution
 
 The reusable C++ job implementation sits behind the existing
@@ -127,7 +121,7 @@ qualified Quake3e OpenGL/IBSP46 world surfaces after LIGHT. Independent surfaces
 run in a job pool with deterministic budget allocation. Publication patches only
 selected index offsets/counts and free index storage, preserving every other
 native byte. It accounts for shared native index ranges before allocation and
-stages BSP/report output together. CLI/workbench workflows advertise explicit
+stages BSP/report output together. CLI workflows advertise explicit
 support through the game catalog. See [the native contract](GEOMETRY-OPTIMIZATION.md)
 and [the core contract](PLANAR-REDUCTION.md): exact affine-field preservation alone
 does not approve a runtime rewrite.
@@ -140,7 +134,7 @@ inside Radiant. The initial density implementation uses a maintained core patch
 against the pinned NRC: existing module interfaces lack persistent surface fields,
 undo serialization and suitable rendering hooks. `integrations/nrc/prepare.py`
 creates a hash-checked independent source tree; no full editor import is added
-to the compiler build. Compiler/workbench controls alone do not fulfill the
+to the compiler build. Compiler controls alone do not fulfill the
 Radiant interaction requirement. Native patch painting remains planned; its
 [compiler foundation](PATCH-PAINT.md) now defines the versioned RGBA contract.
 
@@ -172,7 +166,5 @@ accurate source recovery remain required.
 | --- | --- |
 | NRC master pinned by SHA | Reproducibility while starting from the latest source at retrieval |
 | CMake + Ninja, C++20 | Standalone cross-platform build consistent with upstream language requirements |
-| Qt 6 Widgets | Native file/process integration, accessibility, high DPI, and mature desktop controls |
-| Separate CLI and GUI processes | Preserve compatibility and isolate global state/fatal failures |
 | GPL-3.0-or-later combined project | Exercise q3map2's later-version permission to accommodate Apache-2.0 ETC code |
 | Evidence before acceleration claims | Avoid regressions or optimizations that only help synthetic microbenchmarks |

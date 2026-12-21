@@ -5,7 +5,7 @@
 Recover editable maps from supported BSPs with better texture alignment, faithful
 brush entities and patches, robust validation, and useful diagnostics. Preserve
 the existing `-convert -format map` family of workflows and expose a convenient
-decompile action in the CLI and workbench.
+decompile action in the CLI.
 
 ## Limits of the input format
 
@@ -30,7 +30,7 @@ The next fidelity work is specified in [recovery inference](RECOVERY-INFERENCE.m
   entity ownership, independently of whether their brushes are detail.
 - Point/spot light inference from baked lighting, accounting for sky/sun, surface
   emitters and indirect light; appropriate recovery of spotlight target links.
-- More accurate brush/UV/patch reconstruction and CLI/workbench tools for reviewing
+- More accurate brush/UV/patch reconstruction and CLI tools for reviewing
   evidence, applying manual corrections and comparing rebuilt geometry and lighting.
 
 The first optional geometric detail and surface-supported group policies are
@@ -111,7 +111,7 @@ Default [multi-triangle UV recovery](UV-RECOVERY.md) checks a face's overlapping
 triangles and fits an improved mapping only when they agree. Conflicting charts
 retain a largest-triangle transform and are reported. Use `-uv-policy triangle`
 to retain the preceding recovery path; this option requires MAP export without
-`-fast`. The workbench's ordinary decompile jobs inherit the new default.
+`-fast`.
 Consensus serialization preserves whole recovered texture offsets and uses
 round-trip decimal precision for texture parameters and patch control data.
 Triangle compatibility keeps the preceding wrapping/rounding behavior. The
@@ -137,9 +137,7 @@ mixed-material brushes. Redundant sides with empty windings do not participate.
 The mode supports fast/full recovery and all three MAP writers, including legacy
 `-convert`. It requires a profile with BSP writing support and excludes `-wtf`,
 which can replace materials. Native recovery-only profiles retain ordinary BSP
-order; native round-trip fidelity is not implied. The workbench's **Project →
-Recovery** tab saves this choice and checks the selected compiler's advertised
-policy/profile support before allowing rebuild-order jobs.
+order; native round-trip fidelity is not implied.
 
 Use the same shader assets and compatible compiler settings for recovery and
 recompilation. This is an attempt to preserve compiled ordering, not recovery of
@@ -164,8 +162,6 @@ detail brushes, and can use either detail policy. It supports fast/full recovery
 all three MAP formats and legacy `-convert`. A report is mandatory. It automatically
 selects rebuild brush order; an explicit `-brush-order bsp` conflicts with it.
 It requires compiled BSP input and a BSP-writing profile and excludes `-wtf`.
-The workbench's Recovery tab exposes this policy and its work limit, selects the
-required rebuild order, and checks the compiler's advertised support before queuing.
 
 The analysis matches current side materials and closely coplanar, positive-area
 triangle overlap. Brushes linked through shared surfaces form deterministic
@@ -216,7 +212,7 @@ bounds, status, generated name, export flag and detail count. `emission_order`
 maps accepted proposals to emitted entities. `source_entities` counts input
 entities; the existing `entities` count includes generated groups. Original
 grouping/parameters and rebuild validation are explicitly unproven. Saved manual
-overrides, alternative partitions and GUI evidence review remain future work.
+overrides and alternative partitions remain future work.
 
 The [validation corpus](validation/recovery-groups.json) includes 42 rebuilds,
 mixed detail/opacity, sloped faces, preserved brush entities/patches, and three
@@ -233,8 +229,7 @@ using [convex brush/tree intersections](BSP-EVIDENCE.md#brush-interiors). It sup
 all three MAP formats, fast/full export and legacy `-convert`, and always writes
 a recovery report. It requires a BSP-writing profile and excludes `-wtf` material
 replacement. Native recovery-only profiles support read-only cell evidence, but
-not this classification/export policy. The workbench's Recovery tab saves the
-policy and work limit independently of grouping and checks advertised support.
+not this classification/export policy.
 
 The policy starts from each brush's legacy flag. It only considers uniquely owned
 world geometry with successful cell analysis and usable exported windings. It
@@ -397,8 +392,8 @@ q3mapx -game alice -fs_basepath /path/to/Alice -decompile -o recovered.map input
 q3mapx -game fakk2 -fs_basepath /path/to/FAKK2 -decompile -o recovered.map input.bsp
 ```
 
-The asset roots contain `base` and `fakk`, respectively. Both CLI and workbench
-offer recovery and minimaps for these native formats. BSP writing is disabled:
+The asset roots contain `base` and `fakk`, respectively. The CLI
+offers recovery and minimaps for these native formats. BSP writing is disabled:
 recover a standard MAP or export OBJ/ASE geometry instead of rewriting a native
 file through an incompatible writer. Recovering into a different game's editor
 still requires that game's entities/materials to be adapted by the user.
@@ -473,8 +468,7 @@ q3mapx -game quake3 -convert -format obj -patchsteps 8 input.bsp
 q3mapx -game mohaa -convert -format ase -patchsteps 8 input.bsp
 ```
 
-The workbench offers **Export OBJ mesh** and **Export ASE mesh**, with **Mesh
-curve detail** under Quality & compute. Both exports include planar geometry,
+Both exports include planar geometry,
 triangle meshes, native MOHAA terrain, and tessellated quadratic Bezier patches.
 Brush-entity origins are applied to vertex positions. OBJ uses `(x,z,-y)` axes;
 ASE keeps game axes and writes world-space vertices with identity node transforms.
@@ -499,7 +493,7 @@ a failed generation or close preserves the previous exports. Directories and
 symbolic links are rejected as destinations. ASE publishes with one atomic
 replacement. OBJ publishes its completed MTL and then its mesh; a reported later
 replacement failure restores the old MTL (or removes the newly created companion).
-Failures are visible to the CLI and workbench, and a retry can succeed once an
+Failures are reported by the CLI, and a retry can succeed once an
 external file-sharing lock is released.
 
 The two OBJ filenames are not a single crash-atomic transaction: process or power

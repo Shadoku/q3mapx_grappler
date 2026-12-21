@@ -8,8 +8,6 @@ This roadmap was added on 2026-09-30. The first shared
 implemented with bounded geometry and per-brush decisions. Optional
 [`-group-policy surfaces`](DECOMPILATION.md#group-inference-policy) now exports
 surface-supported assemblies with explicit ambiguity and loader-order constraints.
-Both policies and their work budgets are now selectable in the workbench, saved
-in projects/run snapshots and checked against compiler/profile capabilities.
 Optional [BSP cell adjacency](CELL-ADJACENCY.md) now provides bounded geometric
 interfaces without the original PRT. It is an additional diagnostic prerequisite;
 using its coverage and uncertainty to refine exported classifications remains open.
@@ -31,8 +29,6 @@ It distinguishes compiled channels from original paint and baked lighting.
 controls/settings, including triangle-only sources. [Triangle fitting](TRIANGLE-PATCH-RECOVERY.md)
 also reconstructs eligible archive-free quadratic grids with explicit sampled-data
 provenance. Arbitrary/decimated meshes and lost original compile context remain open.
-The [workbench patch page](WORKBENCH.md#patch-recovery) exposes these policies,
-sampling/work limits and a bounded report review with separate evidence categories.
 Recover the closest supported recreation of the author's MAP: editable geometry,
 organization, materials,
 visibility behavior and source lighting. Keep exact extraction available alongside
@@ -58,10 +54,9 @@ the original author's recovered metadata solely because its rebuild looks simila
 - Use a versioned sidecar for proposals, source-to-output correspondence and saved
   overrides. Preserve schema compatibility for existing consumers; define and test
   the report extension before adding required fields or changing their meaning.
-- Provide CLI analysis, selectable inference stages and deterministic export. Add
-  workbench overlays for detail/structure, proposed groups, cluster boundaries,
-  recovered lights and lighting residuals. Users can accept, reject, split, merge
-  or lock proposals and rerun affected regions without losing manual corrections.
+- Provide CLI analysis, selectable inference stages and deterministic export. Users
+  can accept, reject, split, merge or lock proposals and rerun affected regions
+  without losing manual corrections.
 - Run comparisons and rebuilds in independent project output directories. Keep
   the extracted baseline and each proposed reconstruction available for comparison.
 
@@ -94,9 +89,8 @@ exported-side material semantics support detail proposals; protected or uncertai
 cases retain the legacy baseline. A 36-rebuild corpus includes deliberately
 removed references and non-first-side structural materials, alongside analytical
 geometry, VIS, budget and worker controls. The classifier does not yet consume
-the new bounded cell-adjacency evidence or supplied PRTs, prove portal causality, save user overrides or expose
-GUI proposal review. The workbench exposes policy/budget selection, not per-brush
-accept/reject review. Broader real-map classification calibration remains open.
+the new bounded cell-adjacency evidence or supplied PRTs, prove portal causality, save user overrides or offer
+per-brush accept/reject review. Broader real-map classification calibration remains open.
 
 1. Relate brush faces to BSP partition planes, adjacent leaf cells, opaque space,
    cluster boundaries and PVS changes. When a compatible PRT is supplied, use its
@@ -196,7 +190,7 @@ joint refinement and illuminated-support gates. Its target proposals preserve
 existing entities and reserve dangling generated-name references; current marker
 poses and identities remain conditional. `-decompile -light-proposals` now applies
 qualified point/spot reports to editable MAP entities with their required fixed
-sources and targets. Custom falloff, target ambiguity and GUI review remain open.
+sources and targets. Custom falloff and target ambiguity remain open.
 
 1. Extract world-space lighting samples from lightmaps, vertex lighting and the
    lightgrid; use directional/deluxe channels and separate styles when available.

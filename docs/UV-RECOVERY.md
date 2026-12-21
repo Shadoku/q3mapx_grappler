@@ -2,7 +2,7 @@
 
 Development builds after 0.3.0 use multiple rendered triangles to check and, when
 needed, improve each recovered brush face's affine texture mapping. This operates
-in the existing native decompiler and workbench decompile jobs. It does not
+in the existing native decompiler. It does not
 recover missing source UVs from lighting or infer the author's exact editor values.
 
 ```sh
@@ -15,8 +15,7 @@ q3mapx -convert -format map_bp -uv-policy consensus -report recovery.json exampl
 triangle path, integer-offset wrapping and decimal serialization for compatibility
 and comparison. An explicit policy requires MAP
 export without `-fast`; fast export continues using its existing fallback axes.
-The workbench inherits the default without a new required setting. Spatial UV
-overlays and per-face manual corrections remain planned.
+Per-face manual corrections remain planned.
 
 ## Selection and fitting
 
