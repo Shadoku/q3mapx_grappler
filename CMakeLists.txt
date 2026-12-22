@@ -17,6 +17,7 @@ option(Q3MAPX_ENABLE_LTO "Enable interprocedural optimization in release builds"
 option(Q3MAPX_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(Q3MAPX_BUILD_BENCHMARKS "Build standalone performance measurement tools" OFF)
 option(Q3MAPX_ENABLE_OPENCL "Enable optional dynamically loaded OpenCL GPU compute" ON)
+option(Q3MAPX_BUILD_BSPC "Build the bspc BSP-to-AAS bot navigation compiler" ON)
 
 # Instrument first-party support libraries and regression targets as well as the
 # executable. Instrumenting only q3mapx misses defects inside static libraries.
@@ -115,6 +116,10 @@ if(Q3MAPX_ENABLE_LTO)
     endif()
     set_property(TARGET q3mapx PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
     set_property(TARGET q3mapx PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
+endif()
+
+if(Q3MAPX_BUILD_BSPC)
+    add_subdirectory(tools/quake3/bspc)
 endif()
 
 include(CTest)
@@ -347,6 +352,13 @@ if(BUILD_TESTING)
         --compiler $<TARGET_FILE:q3mapx>
         --work-dir ${CMAKE_BINARY_DIR}/tests/leak)
     set_tests_properties(leak PROPERTIES TIMEOUT 180)
+    if(Q3MAPX_BUILD_BSPC)
+        add_test(NAME bspc COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/bspc.py
+            --compiler $<TARGET_FILE:q3mapx> --bspc $<TARGET_FILE:bspc>
+            --work-dir ${CMAKE_BINARY_DIR}/tests/bspc)
+        set_tests_properties(bspc PROPERTIES TIMEOUT 180)
+    endif()
     add_test(NAME mod_directory COMMAND ${Python3_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/mod_directory.py
         --compiler $<TARGET_FILE:q3mapx>

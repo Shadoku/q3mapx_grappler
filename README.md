@@ -17,6 +17,7 @@ the [changelog](CHANGELOG.md) for versioned release notes.
 
 The standalone CLI builds with CMake/Ninja; see [build instructions](docs/DEVELOPMENT.md).
 Release output is `build/release/bin/q3mapx` (`.exe` on Windows).
+The same build makes [`bspc`](docs/BSPC.md), which writes bot navigation (AAS) files.
 For Windows and Linux archives, dependencies, source and installation steps,
 see [release packaging](docs/RELEASE.md).
 
@@ -142,6 +143,7 @@ native validation of 242 installed-map entries without distributing game assets.
 - [Planned intelligent VIS and geometry optimization](docs/COMPILER-OPTIMIZATION.md)
 - [Exact planar reduction core and remaining renderer gates](docs/PLANAR-REDUCTION.md)
 - [Geometry optimizer, renderer contract and validation](docs/GEOMETRY-OPTIMIZATION.md)
+- [bspc: bot navigation (AAS) files](docs/BSPC.md)
 - [Upstream provenance and credits](docs/UPSTREAM.md)
 - [Completed tasks and known issues](docs/PROGRESS.md)
 

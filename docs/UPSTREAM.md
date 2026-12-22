@@ -34,6 +34,24 @@ The compiler's GPL-2.0-or-later permission permits the combined GPLv3 distributi
 the same NRC revision's `libs/assimp/contrib/rapidjson/license.txt`; its JSON_checker
 section describes an upstream component that q3mapx does not import.
 
+## bspc
+
+- Project: [TTimo/bspc](https://github.com/TTimo/bspc), the Quake III BSP-to-AAS compiler.
+- Retrieved: 2026-12-22.
+- Branch: `master`.
+- Revision: [`10d23c5ebd042ddc5d03e17de0f560f5076649dc`](https://github.com/TTimo/bspc/commit/10d23c5ebd042ddc5d03e17de0f560f5076649dc).
+- Commit date: 2020-11-29.
+- Commit subject: `Merge pull request #13 from tkoeppe/tentative`.
+
+The whole upstream tree except `.gitignore` is in `tools/quake3/bspc`, in its
+original layout: 187 files (3,159,656 bytes), including the botlib and qcommon
+sources under `deps/` and the upstream build files, which q3mapx does not use.
+The id Software sources are GPL-2.0-or-later, and upstream's `LICENSE` is kept
+with them. `deps/qcommon/unzip.c`, `ioapi.h` and `puff.h` carry zlib-style
+notices and `md4.c` carries the RSA Data Security notice; all are compatible
+with the combined GPL-3.0-or-later work. q3mapx adds `CMakeLists.txt` and
+changes three source files; see [bspc](BSPC.md#changes-to-the-imported-source).
+
 ## Credits
 
 The optional [Radiant authoring integration](RADIANT-AUTHORING.md) maintains a

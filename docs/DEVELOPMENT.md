@@ -51,6 +51,8 @@ On Debian/Ubuntu, install `build-essential cmake ninja-build pkg-config libglib2
 libxml2-dev libassimp-dev libpng-dev libjpeg-dev zlib1g-dev` and use the same CMake
 commands. The executable is `build/release/bin/q3mapx`. See [packaging](RELEASE.md).
 
+Every preset also builds [`bspc`](BSPC.md); `-DQ3MAPX_BUILD_BSPC=OFF` leaves it out.
+
 `debug` and `profile` presets provide debug and optimized-with-symbols builds.
 Optional `-DQ3MAPX_ENABLE_LTO=ON` enables release IPO after a compiler capability
 check; `-DQ3MAPX_ENABLE_SANITIZERS=ON` enables ASan/UBSan on supporting GCC/Clang

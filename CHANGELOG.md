@@ -7,6 +7,11 @@ While the project is below 1.0, minor releases may change experimental interface
 
 ## [Unreleased]
 
+### Added
+
+- [`bspc`](docs/BSPC.md), the Quake III tool that makes bot navigation (AAS) files from
+  a BSP. It builds and installs with q3mapx; `-DQ3MAPX_BUILD_BSPC=OFF` leaves it out.
+
 ### Changed
 
 - `-leaktest` exits with code 1 when the map leaks. It used to exit with code 0,
