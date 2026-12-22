@@ -49,5 +49,4 @@ that the AAS file has areas bots can walk between.
 GCC 14 and later refuse the original code in all three places. Each change is
 marked with a `q3mapx:` comment.
 
-The Windows build compiles and links with MinGW-w64, and it has not yet been
-run on Windows.
+The `bspc` test runs on Linux and on Windows (MinGW-w64, UCRT64) in CI.

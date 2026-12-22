@@ -15,7 +15,8 @@ from fixtures import create_fixture
 def run(command, directory, log):
     result = subprocess.run([str(part) for part in command], cwd=directory,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
-    output = result.stdout.decode("utf-8", errors="replace")
+    # bspc ends lines with \r\n itself, which Windows turns into \r\r\n; it also draws progress with \r.
+    output = re.sub(r"[\r\n]+", "\n", result.stdout.decode("utf-8", errors="replace"))
     (directory / log).write_text(output, encoding="utf-8")
     assert result.returncode == 0, f"exit {result.returncode}\n{output[-4000:]}"
     return output
@@ -23,7 +24,7 @@ def run(command, directory, log):
 
 def count(output, label):
     """A number that -aasinfo prints, such as "numareas = 33" or "    67 walk"."""
-    match = re.search(rf"^{label} = (\d+)\r?$|^\s*(\d+) {label}\r?$", output, re.MULTILINE)
+    match = re.search(rf"^{label} = (\d+)$|^\s*(\d+) {label}$", output, re.MULTILINE)
     assert match, f"no {label} in\n{output[-4000:]}"
     return int(match.group(1) or match.group(2))
 
